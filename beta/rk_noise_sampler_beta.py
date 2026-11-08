@@ -291,7 +291,7 @@ class RK_NoiseSampler:
         self.rows = RK.rows
         self.C    = RK.C
         self.s_ = self.sigma_fn(self.t_fn(self.sigma) + self.h * self.C)
-        self.s_ = torch.where(self.C > 1, torch.maximum(self.s_, self.sigma_min.to(self.s_)), self.s_)
+        self.s_ = torch.where(self.s_ < 0, self.sigma_min.to(self.s_), self.s_)
     
     
     def get_substep_list(self, RK:Union["RK_Method_Exponential", "RK_Method_Linear"], sigma, h) -> None:
@@ -382,7 +382,7 @@ class RK_NoiseSampler:
 
 
         sub_sigma_target     = self.s_[row+self.row_offset+multistep_stages]
-        stage_beyond_start   = (sub_sigma_target - self.sigma) * (self.sigma_next - self.sigma) < 0
+        stage_beyond_start   = self.C[row+self.row_offset+multistep_stages] < 0
         if row < self.rows   and   sub_sigma_target > 0   and   not stage_beyond_start:
             if   diag_iter > 0 and diag_iter == implicit_steps_diag and self.EO("implicit_substep_skip_final_eta"):
                 pass
