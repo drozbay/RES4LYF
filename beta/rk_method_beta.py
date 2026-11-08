@@ -790,6 +790,13 @@ class RK_Method_Beta:
         return x_0, x_, eps_ #,   yt_0, yt_
 
 
+    def anchor_weight(self, sub_sigma: Tensor) -> float:
+        if sub_sigma <= self.sigma_min.to(sub_sigma):
+            return 1.0
+        return self.LINEAR_ANCHOR_X_0
+
+
+
     def newton_iter(self,
                     x_0        : Tensor,
                     x_         : Tensor,
@@ -984,7 +991,7 @@ class RK_Method_Exponential(RK_Method_Beta):
         eps_anchored = (x_0 - denoised) / sigma
         eps_unmoored = (x   - denoised) / sub_sigma
         
-        eps      = eps_unmoored + self.LINEAR_ANCHOR_X_0 * (eps_anchored - eps_unmoored)
+        eps      = eps_unmoored + self.anchor_weight(sub_sigma) * (eps_anchored - eps_unmoored)
         
         denoised = x_0 - sigma * eps
         
@@ -1005,7 +1012,7 @@ class RK_Method_Exponential(RK_Method_Beta):
             x_0, x, denoised, sigma, sub_sigma = args
             eps_anchored = (x_0 - denoised) / sigma
             eps_unmoored = (x   - denoised) / sub_sigma
-            eps      = eps_unmoored + self.LINEAR_ANCHOR_X_0 * (eps_anchored - eps_unmoored)
+            eps      = eps_unmoored + self.anchor_weight(sub_sigma) * (eps_anchored - eps_unmoored)
             denoised = x_0 - sigma * eps
             eps_out = denoised - x_0
             if self.EO("exp2lin_override"):
@@ -1026,7 +1033,7 @@ class RK_Method_Exponential(RK_Method_Beta):
         eps_anchored = (x_0 - denoised) / sigma
         eps_unmoored = (x   - denoised) / sub_sigma
         
-        eps      = eps_unmoored + self.LINEAR_ANCHOR_X_0 * (eps_anchored - eps_unmoored)
+        eps      = eps_unmoored + self.anchor_weight(sub_sigma) * (eps_anchored - eps_unmoored)
         
         denoised = x_0 - sigma * eps
         if self.EO("exp2lin_override"):
@@ -1130,7 +1137,7 @@ class RK_Method_Linear(RK_Method_Beta):
         epsilon_anchor   = (x_0 - denoised) / sigma
         epsilon_unmoored =   (x - denoised) / sub_sigma
         
-        epsilon = epsilon_unmoored + self.LINEAR_ANCHOR_X_0 * (epsilon_anchor - epsilon_unmoored)
+        epsilon = epsilon_unmoored + self.anchor_weight(sub_sigma) * (epsilon_anchor - epsilon_unmoored)
 
         return epsilon, denoised
 
@@ -1142,7 +1149,7 @@ class RK_Method_Linear(RK_Method_Beta):
             x_0, x, denoised, sigma, sub_sigma = args
             eps_anchor   = (x_0 - denoised) / sigma
             eps_unmoored =   (x - denoised) / sub_sigma
-            return eps_unmoored + self.LINEAR_ANCHOR_X_0 * (eps_anchor - eps_unmoored)
+            return eps_unmoored + self.anchor_weight(sub_sigma) * (eps_anchor - eps_unmoored)
         else:
             raise ValueError(f"get_eps expected 3 or 5 arguments, got {len(args)}")
 
@@ -1157,7 +1164,7 @@ class RK_Method_Linear(RK_Method_Beta):
         eps_anchor   = (x_0 - denoised) / sigma
         eps_unmoored =   (x - denoised) / sub_sigma
         
-        return eps_unmoored + self.LINEAR_ANCHOR_X_0 * (eps_anchor - eps_unmoored)
+        return eps_unmoored + self.anchor_weight(sub_sigma) * (eps_anchor - eps_unmoored)
     
     
     
