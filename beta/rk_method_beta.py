@@ -719,7 +719,20 @@ class RK_Method_Beta:
                 x_tmp_   = x_  .clone()
                 eps_tmp_ = eps_.clone()
 
+            rebuilt_rows = row + row_offset
+            if 0 < rebuilt_rows < self.rows:
+                tableau = self.A[:self.rows, :self.rows].double().cpu()
+                step_size = h.double().cpu()
+                stage_part = (1.0 - self.LINEAR_ANCHOR_X_0) * step_size * (tableau[:rebuilt_rows, :rebuilt_rows] - tableau[rebuilt_rows, :rebuilt_rows]) / s_[:rebuilt_rows].double().cpu().view(-1, 1)
+                start_part = self.LINEAR_ANCHOR_X_0 * step_size * tableau[rebuilt_rows, :rebuilt_rows] / sigma.double().cpu()
+                pass_matrix = stage_part - start_part
+                if self.EXPONENTIAL:
+                    pass_matrix = pass_matrix * sigma.double().cpu()
+                if torch.linalg.eigvals(pass_matrix).abs().max() > 1.0:
+                    return x_0, x_, eps_
+
             for i in range(100):     #bongmath for eps_prev_ not implemented?
+                eps_before_pass = eps_[:rebuilt_rows].clone()
                 x_0 = x_[row+row_offset] - h * self.zum(row+row_offset, eps_, eps_prev_)
                 
                 if self.EO("bong_iter_lock_x_0_ch_means"):
@@ -766,6 +779,9 @@ class RK_Method_Beta:
                         else:
                             eps_[rr] = self.get_epsilon(x_0, x_[rr], data_[rr], sigma, s_[rr])
                     
+                if torch.equal(eps_[:rebuilt_rows], eps_before_pass):
+                    break
+
             if bong_strength != 1.0:
                 x_0  = x_0_tmp  + bong_strength * (x_0  - x_0_tmp)
                 x_   = x_tmp_   + bong_strength * (x_   - x_tmp_)
@@ -819,6 +835,19 @@ class RK_Method_Beta:
             start = row
         elif newton_name == "post":
             start = row + 1
+
+        iterated_rows = [r for r in range(start, stop) if r != newton_iter_anchor]
+        if not iterated_rows:
+            return x_, eps_
+        stage_rows = [r for r in iterated_rows if r < self.rows]
+        if newton_iter_type == "from_epsilon" and stage_rows:
+            tableau = self.A[:self.rows, :self.rows].double().cpu()
+            step_size = h.double().cpu()
+            pass_matrix = (1.0 - self.LINEAR_ANCHOR_X_0) * step_size * tableau / s_[:self.rows].double().cpu().view(-1, 1)
+            if self.EXPONENTIAL:
+                pass_matrix = pass_matrix * sigma.double().cpu()
+            if torch.linalg.eigvals(pass_matrix[stage_rows][:, stage_rows]).abs().max() > 1.0:
+                return x_, eps_
             
         if newton_iter_anchor >= 0:
             eps_anchor = eps_[newton_iter_anchor].clone()
@@ -827,6 +856,7 @@ class RK_Method_Beta:
             x_orig_ = x_.clone()
             
         for n_iter in range(newton_iter):
+            eps_before_pass = eps_[iterated_rows].clone()
             for r in range(start, stop):
                 if newton_iter_anchor >= 0:
                     eps_[newton_iter_anchor] = eps_anchor.clone()
@@ -883,6 +913,8 @@ class RK_Method_Beta:
                     
                 if newton_iter_sequence == "double":
                     break
+            if torch.equal(eps_[iterated_rows], eps_before_pass):
+                break
         
         return x_, eps_
 

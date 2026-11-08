@@ -107,7 +107,7 @@ def init_implicit_sampling(
 
     if not EO(("implicit_lagrange_init", "radaucycle", "implicit_full_skip_model_call_at_start", "implicit_lagrange_skip_model_call_at_start")):
         for r in range(RK.rows):
-            eps_ [r] = eps_ [0].clone() * sigma / s_[r]
+            eps_ [r] = eps_ [0].clone()
             data_[r] = data_[0].clone()
 
     x_, eps_ = RK.newton_iter(x_0, x_, eps_, eps_prev_, data_, s_, 0, h, sigmas, step, "init", SYNC_GUIDE_ACTIVE)
