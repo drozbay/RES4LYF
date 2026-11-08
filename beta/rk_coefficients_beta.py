@@ -1359,6 +1359,13 @@ def get_rk_methods_beta(rk_type       : str,
             rk_type = hybrid_rung(rk_type, stages)
             hybrid_stages = stages
 
+    # a step up whose sigma more than doubles runs first order
+    if rk_type not in ("euler", "ddim") and (sigma_next - sigma) / sigma > 1:
+        sampler_change_reason = "large_step"
+        rk_type = multistep_fallback_sampler if multistep_fallback_sampler else ("ddim" if is_exponential(rk_type) else "euler")
+        multistep_stages = 0
+        hybrid_stages    = 0
+
     if rk_type in rk_coeff:
         a, b, ci = copy.deepcopy(rk_coeff[rk_type])
         
@@ -3041,6 +3048,8 @@ def get_rk_methods_beta(rk_type       : str,
             reason_str = f" (order ramp, {multistep_stages + 1}m)"
         elif sampler_change_reason == "final":
             reason_str = " (final step)"
+        elif sampler_change_reason == "large_step":
+            reason_str = f" (large step, sigma ratio {float(sigma_next / sigma):.2f})"
         else:
             reason_str = ""
         RESplain(f"step {step}: {primary_rk_type} -> {rk_type}{reason_str}", debug='debug')
