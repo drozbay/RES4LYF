@@ -1117,27 +1117,6 @@ def sample_rk_beta(
                                     x_[row+RK.row_offset] = x_0 + NS.h_new * RK.zum(row+RK.row_offset, eps_, eps_prev_)
                                     x_[row+RK.row_offset] = NS.undo_overshoot_substep(x_0, x_[row+RK.row_offset])
                                     if row > 0:
-                                        if not LG.guide_mode.startswith("flow") or (LG.lgw[step_sched] == 0 and LG.lgw[step+1] == 0   and   LG.lgw_inv[step_sched] == 0 and LG.lgw_inv[step+1] == 0):
-                                            x_row_tmp = NS.swap_noise_substep(x_0, x_[row+RK.row_offset], mask=sde_mask, guide=LG.y0)
-                                            
-                                            if LG.ADAIN_NOISE_MODE == "smart": #_smartnoise_implicit"):
-                                                data_next = denoised + NS.h_new * RK.zum(row+RK.row_offset+RK.multistep_stages, data_, data_prev_) 
-                                                if VE_MODEL:
-                                                    z_[row+RK.row_offset] = (x_row_tmp - data_next) / s_tmp
-                                                else:
-                                                    z_[row+RK.row_offset] = (x_row_tmp - (NS.sigma_max-s_tmp)*data_next) / s_tmp
-                                                RK.update_transformer_options({'z_' : z_})
-                                            
-                                            if SYNC_GUIDE_ACTIVE:
-                                                noise_bongflow_new = (x_row_tmp - x_[row+RK.row_offset]) / s_tmp + noise_bongflow
-                                                yt_[row+RK.row_offset] += s_tmp * (noise_bongflow_new - noise_bongflow)
-                                                x_0 += sigma * (noise_bongflow_new - noise_bongflow)
-                                                if not EO("disable_i_bong"):
-                                                    for i_bong in range(len(NS.s_)):
-                                                        x_[i_bong] += NS.s_[i_bong] * (noise_bongflow_new - noise_bongflow)
-                                                noise_bongflow = noise_bongflow_new
-                                            
-                                            x_[row+RK.row_offset] = x_row_tmp
                                         
                                         if SYNC_GUIDE_ACTIVE:
                                             if VE_MODEL:
@@ -1212,6 +1191,29 @@ def sample_rk_beta(
                             if s_tmp == 0:
                                 break
                             x_, eps_ = RK.newton_iter(x_0, x_, eps_, eps_prev_, data_, NS.s_, row, NS.h, sigmas, step, "pre", SYNC_GUIDE_ACTIVE) # will this do anything? not x_tmp
+                            if RK.IMPLICIT and row > 0:
+                                if not LG.guide_mode.startswith("flow") or (LG.lgw[step_sched] == 0 and LG.lgw[step+1] == 0   and   LG.lgw_inv[step_sched] == 0 and LG.lgw_inv[step+1] == 0):
+                                    x_row_tmp = NS.swap_noise_substep(x_0, x_[row+RK.row_offset], mask=sde_mask, guide=LG.y0)
+                                    
+                                    if LG.ADAIN_NOISE_MODE == "smart": #_smartnoise_implicit"):
+                                        data_next = denoised + NS.h_new * RK.zum(row+RK.row_offset+RK.multistep_stages, data_, data_prev_) 
+                                        if VE_MODEL:
+                                            z_[row+RK.row_offset] = (x_row_tmp - data_next) / s_tmp
+                                        else:
+                                            z_[row+RK.row_offset] = (x_row_tmp - (NS.sigma_max-s_tmp)*data_next) / s_tmp
+                                        RK.update_transformer_options({'z_' : z_})
+                                    
+                                    if SYNC_GUIDE_ACTIVE:
+                                        noise_bongflow_new = (x_row_tmp - x_[row+RK.row_offset]) / s_tmp + noise_bongflow
+                                        yt_[row+RK.row_offset] += s_tmp * (noise_bongflow_new - noise_bongflow)
+                                        x_0 += sigma * (noise_bongflow_new - noise_bongflow)
+                                        if not EO("disable_i_bong"):
+                                            for i_bong in range(len(NS.s_)):
+                                                x_[i_bong] += NS.s_[i_bong] * (noise_bongflow_new - noise_bongflow)
+                                        noise_bongflow = noise_bongflow_new
+                                    
+                                    x_[row+RK.row_offset] = x_row_tmp
+                                x_tmp = x_[row+RK.row_offset]
 
                             # DETAIL BOOST
                             if noise_scaling_type == "model_alpha" and noise_scaling_weight != 0 and noise_scaling_eta > 0:
