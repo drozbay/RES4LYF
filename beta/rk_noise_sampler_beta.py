@@ -353,6 +353,7 @@ class RK_NoiseSampler:
         self.h          = self.h_fn(self.sigma_down, self.sigma)
         self.h_no_eta   = self.h_fn(self.sigma_next, self.sigma)
         self.h          = self.h + self.noise_boost_step * (self.h_no_eta - self.h)
+        self.overshoot_pullback = (self.sigma - self.sigma_next) / (self.sigma - self.sigma_down) if self.sigma_down != self.sigma_next else 1.0
         
 
         
@@ -419,13 +420,16 @@ class RK_NoiseSampler:
                                                                                                                                     DOWN                = self.DOWN_SUBSTEP)
 
         if self.h_fn(self.sub_sigma_next, self.sigma) != 0:
-            self.h_new      = self.h * self.h_fn(self.sub_sigma_down,     self.sigma) / self.h_fn(self.sub_sigma_next, self.sigma) 
-            self.h_eta      = self.h * self.h_fn(self.sub_sigma_down_eta, self.sigma) / self.h_fn(self.sub_sigma_next, self.sigma) 
+            self.h_new      = self.h * (self.h_fn(self.sub_sigma_down,     self.sigma) / self.h_fn(self.sub_sigma_next, self.sigma))
+            self.h_eta      = self.h * (self.h_fn(self.sub_sigma_down_eta, self.sigma) / self.h_fn(self.sub_sigma_next, self.sigma))
             self.h_new_orig = self.h_new.clone()
             self.h_new      = self.h_new + self.noise_boost_substep * (self.h - self.h_eta)
         else:
             self.h_new = self.h_eta = self.h
             self.h_new_orig = self.h_new.clone()
+        self.sub_overshoot_pullback = (self.sigma - self.sub_sigma_next) / (self.sigma - self.sub_sigma_down) if self.sub_sigma_down != self.sub_sigma_next and self.sigma - self.sub_sigma_down > 0 else 1.0
+        self.h_stage      = self.sub_overshoot_pullback * self.h_new
+        self.h_stage_orig = self.sub_overshoot_pullback * self.h_new_orig
         
         
         
@@ -918,21 +922,9 @@ class RK_NoiseSampler:
         return x_next
 
     def undo_overshoot_step(self, x_0:Tensor, x:Tensor) -> Tensor:
-        if self.sigma_down == self.sigma_next:
+        if self.overshoot_pullback == 1:
             return x
-        eps      = (x_0 - x) / (self.sigma - self.sigma_down)
-        denoised =  x_0 - self.sigma * eps
-        x        = denoised + self.sigma_next * eps
-        return x
-    
-    def undo_overshoot_substep(self, x_0:Tensor, x:Tensor) -> Tensor:
-        if self.sub_sigma_down == self.sub_sigma_next:
-            return x
-        if self.sigma - self.sub_sigma_down > 0:
-            sub_eps      = (x_0 - x) / (self.sigma - self.sub_sigma_down)
-            sub_denoised =  x_0 - self.sigma * sub_eps
-            x            = sub_denoised + self.sub_sigma_next * sub_eps
-        return x
+        return x_0 + self.overshoot_pullback * (x - x_0)
 
     def prepare_sigmas(self,
                         sigmas             : Tensor,

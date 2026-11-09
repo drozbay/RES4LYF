@@ -1282,11 +1282,10 @@ class LatentGuide:
                                     eps_prev_,
                                     row,
                                     RK.row_offset,
-                                    NS.h_new,
-                                    NS.h_new_orig,
+                                    NS.h_stage,
+                                    NS.h_stage_orig,
                                     )
 
-            x_[row] = NS.undo_overshoot_substep(x_0, x_[row])
 
             if row > 0:
                 x_[row] = NS.swap_noise_substep(x_0, x_[row])
@@ -1442,11 +1441,10 @@ class LatentGuide:
                                             eps_prev_,
                                             r,
                                             RK.row_offset,
-                                            NS.h_new,
-                                            NS.h_new_orig,
+                                            NS.h_stage,
+                                            NS.h_stage_orig,
                                             )
 
-                    x_[r] = NS.undo_overshoot_substep(x_0, x_[r])
 
                     if r > 0:
                         x_[r] = NS.swap_noise_substep(x_0, x_[r])
