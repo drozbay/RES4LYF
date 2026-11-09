@@ -406,6 +406,7 @@ def sample_rk_beta(
     sigmas_orig = sigmas.clone()
     NS               = RK_NoiseSampler(RK, model, device=work_device, dtype=default_dtype, extra_options=extra_options)
     sigmas, UNSAMPLE = NS.prepare_sigmas(sigmas, sigmas_override, d_noise, d_noise_start_step, sampler_mode)
+    sigma_scale      = d_noise if d_noise_start_step == 0 else 1.0
     if UNSAMPLE and sigmas_orig[0] == 0.0 and sigmas_orig[0] != sigmas[0] and len(sigmas_orig) > 2 and sigmas_orig[1] < sigmas_orig[2]:
         sigmas = torch.cat([torch.full_like(sigmas[0], 0.0).unsqueeze(0), sigmas])
         if start_step == 0:
@@ -414,7 +415,7 @@ def sample_rk_beta(
             start_step -= 1
     
     if sampler_mode in {"resample", "unsample"}:
-        start_step = resolve_start_step_from_sigma_next(sigmas, state_info.get('sigma_next', -1), start_step)
+        start_step = resolve_start_step_from_sigma_next(sigmas, state_info.get('sigma_next', -1) * sigma_scale, start_step)
             
     start_step = start_at_step if start_at_step >= 0 else start_step
 
@@ -640,7 +641,7 @@ def sample_rk_beta(
             y0_cache = LG.y0.clone().cpu()
             RK.update_transformer_options({'y0_standard_guide': LG.y0})
         
-    sigmas_scheduled = sigmas.clone() # store for return in state_info_out
+    sigmas_scheduled = sigmas.clone() / sigma_scale # store for return in state_info_out
     
     if EO("sigma_restarts"):
         sigma_restarts = 1 + EO("sigma_restarts", 0)
@@ -692,7 +693,7 @@ def sample_rk_beta(
     if data_prev_stored is not None:
         copied_slots = min(len(data_prev_stored), buffer_size)
         data_prev_[:copied_slots]        = data_prev_stored[:copied_slots].to(dtype=work_dtype, device=work_device)
-        data_prev_sigmas_[:copied_slots] = state_info['data_prev_sigmas_'][:copied_slots].to(dtype=default_dtype, device=work_device)
+        data_prev_sigmas_[:copied_slots] = state_info['data_prev_sigmas_'][:copied_slots].to(dtype=default_dtype, device=work_device) * sigma_scale
         history_steps = state_info['history_steps']
         if copied_slots < buffer_size or copied_slots < len(data_prev_stored):
             history_steps = min(history_steps, copied_slots - 1)
@@ -2206,15 +2207,19 @@ def sample_rk_beta(
         if d_noise_start_step     == step:
             sigmas = sigmas.clone() * d_noise
             data_prev_sigmas_ = data_prev_sigmas_ * d_noise
+            sigma_scale = sigma_scale * d_noise
             if sigmas.max() > NS.sigma_max:
                 sigmas = sigmas / NS.sigma_max
                 data_prev_sigmas_ = data_prev_sigmas_ / NS.sigma_max
+                sigma_scale = sigma_scale / NS.sigma_max.item()
         if d_noise_inv_start_step == step:
             sigmas = sigmas.clone() / d_noise_inv
             data_prev_sigmas_ = data_prev_sigmas_ / d_noise_inv
+            sigma_scale = sigma_scale / d_noise_inv
             if sigmas.max() > NS.sigma_max:
                 sigmas = sigmas / NS.sigma_max
                 data_prev_sigmas_ = data_prev_sigmas_ / NS.sigma_max
+                sigma_scale = sigma_scale / NS.sigma_max.item()
         
         if LG.lgw[step_sched] > 0 and step >= EO("guide_step_cutoff_start_step", 0) and cossim_counter < EO("guide_step_cutoff_max_iter", 10) and (EO("guide_step_cutoff") or EO("guide_step_min")):
             if x.ndim == 3:  # packed NestedTensor
@@ -2295,10 +2300,10 @@ def sample_rk_beta(
 
         state_info_out['denoised']          = denoised.to('cpu')
         state_info_out['data_prev_']        = data_prev_.to('cpu')
-        state_info_out['data_prev_sigmas_'] = data_prev_sigmas_.to('cpu')
+        state_info_out['data_prev_sigmas_'] = (data_prev_sigmas_ / sigma_scale).to('cpu')
         state_info_out['history_steps']     = history_steps
         state_info_out['end_step']          = step
-        state_info_out['sigma_next']        = sigma_next.clone()
+        state_info_out['sigma_next']        = sigma_next / sigma_scale
         state_info_out['sigmas']            = sigmas_scheduled.clone()
         state_info_out['sampler_mode']      = sampler_mode
         state_info_out['seed_from_the_sampler_node']   = seed_from_the_sampler_node
