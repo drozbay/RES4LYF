@@ -1335,9 +1335,9 @@ def get_rk_methods_beta(rk_type       : str,
             rk_type = multistep_names[stages]
             multistep_stages = stages
         if multistep_stages >= 1:
-            c2 = (-h_prev1_no_eta / h_no_eta).item()
+            c2 = (-h_prev1_no_eta / h).item()
         if multistep_stages >= 2:
-            c3 = (-h_prev2_no_eta / h_no_eta).item()
+            c3 = (-h_prev2_no_eta / h).item()
 
     if rk_type[-3] == "h" and rk_type[-1] == "s": #hybrid method
         hybrid_order = multistep_buffer_size(rk_type) - 1
