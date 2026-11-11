@@ -110,9 +110,9 @@ RK_SAMPLER_NAMES_BETA_FOLDERS = ["none",
                     "hybrid/pec423_2h2s",
                     "hybrid/pec433_2h3s",
                     
-                    "hybrid/abnorsett2_1h2s",
-                    "hybrid/abnorsett3_2h2s",
-                    "hybrid/abnorsett4_3h2s",
+                    #"hybrid/abnorsett2_1h2s",  # asks the model at the end of each step and gives the answer no weight, so that call is unused; abnorsett_2m takes the same step without it
+                    #"hybrid/abnorsett3_2h2s",  # asks the model at the end of each step and gives the answer no weight, so that call is unused; abnorsett_3m takes the same step without it
+                    #"hybrid/abnorsett4_3h2s",  # asks the model at the end of each step and gives the answer no weight, so that call is unused; abnorsett_4m takes the same step without it
                     
                     
                     "hybrid/lawson42-gen-mod_1h4s",
