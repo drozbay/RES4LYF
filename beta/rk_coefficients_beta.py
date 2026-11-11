@@ -70,9 +70,9 @@ RK_SAMPLER_NAMES_BETA_FOLDERS = ["none",
 
                     "exponential/res_3s_strehmel_weiner",
                     "exponential/res_4s_krogstad",
-                    "exponential/res_4s_krogstad_alt",
+                    #"exponential/res_4s_krogstad_alt",  # the res_4s_krogstad tableau in its source's notation, identical result
                     "exponential/res_4s_strehmel_weiner",
-                    "exponential/res_4s_strehmel_weiner_alt",
+                    #"exponential/res_4s_strehmel_weiner_alt",  # the res_4s_strehmel_weiner tableau in its source's notation, identical result
                     "exponential/res_4s_cox_matthews",
                     "exponential/res_4s_cfree4",
                     "exponential/res_4s_friedli",
@@ -92,7 +92,7 @@ RK_SAMPLER_NAMES_BETA_FOLDERS = ["none",
                     "exponential/etdrk3_a_3s",
                     "exponential/etdrk3_b_3s",
                     "exponential/etdrk4_4s",
-                    "exponential/etdrk4_4s_alt",
+                    #"exponential/etdrk4_4s_alt",  # the etdrk4_4s tableau with its first column written out, identical result
                     
                     "exponential/dpmpp_2s",
                     "exponential/dpmpp_sde_2s",
@@ -161,7 +161,7 @@ RK_SAMPLER_NAMES_BETA_FOLDERS = ["none",
                     
                     "diag_implicit/crouzeix_2s",
                     "diag_implicit/crouzeix_3s",
-                    "diag_implicit/crouzeix_3s_alt",
+                    #"diag_implicit/crouzeix_3s_alt",  # the crouzeix_3s tableau from a second reference, identical result
                     
                     "fully_implicit/gauss-legendre_2s",
                     "fully_implicit/gauss-legendre_3s", 
@@ -176,7 +176,7 @@ RK_SAMPLER_NAMES_BETA_FOLDERS = ["none",
 
                     "fully_implicit/radau_iia_2s",
                     "fully_implicit/radau_iia_3s",
-                    "fully_implicit/radau_iia_3s_alt",
+                    #"fully_implicit/radau_iia_3s_alt",  # the radau_iia_3s tableau from a second reference, identical result
                     "fully_implicit/radau_iia_5s",
                     "fully_implicit/radau_iia_7s",
                     "fully_implicit/radau_iia_9s",
