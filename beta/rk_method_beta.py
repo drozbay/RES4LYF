@@ -78,6 +78,7 @@ class RK_Method_Beta:
 
         self.multistep_stages            : int                      = 0
         self.row_offset                  : Optional[int]            = None
+        self.bong_iter_count             : int                      = 0
 
         self.cfg_cw                      : float                    = 1.0
         self.extra_args                  : Optional[Dict[str, Any]] = None
@@ -810,6 +811,8 @@ class RK_Method_Beta:
                     
                 if torch.equal(eps_[:rebuilt_rows], eps_before_pass):
                     break
+
+            self.bong_iter_count += 1
 
             if bong_strength != 1.0:
                 x_0  = x_0_tmp  + bong_strength * (x_0  - x_0_tmp)

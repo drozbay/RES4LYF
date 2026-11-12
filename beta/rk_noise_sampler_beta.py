@@ -12,6 +12,7 @@ import comfy.supported_models
 
 from .noise_classes import NOISE_GENERATOR_CLASSES, NOISE_GENERATOR_CLASSES_SIMPLE, PackedNoiseGenerator, GaussianNoiseGenerator
 from .constants     import MAX_STEPS
+from .rk_coefficients_beta import SAMPLERS_WITH_SHARED_SUBSTEP_NOISE
 
 from ..helper       import ExtraOptions, has_nested_attr, clamp_dtype, get_torch_device
 from ..latents      import normalize_zscore, get_orthogonal, get_collinear, is_packed_latent
@@ -90,11 +91,13 @@ class RK_NoiseSampler:
         self.sigma_min              = model_sampling.sigma_min.to(dtype=self.dtype, device=self.device)
         
                         
+        self.RK                     = RK
         self.sigma_fn               = RK.sigma_fn
         self.t_fn                   = RK.t_fn
         self.h_fn                   = RK.h_fn
 
         self.row_offset             = 1 if not RK.IMPLICIT else 0
+        self.bongmath_note_shown    = False
         
         self.step                   = step
         
@@ -339,6 +342,7 @@ class RK_NoiseSampler:
         self.sigma_0    = sigma
         self.sigma_next = sigma_next
         self.substep_noise = None
+        self.bong_iter_count_when_noise_drawn = None
         
         self.s_noise    = s_noise
         self.eta        = eta
@@ -657,15 +661,30 @@ class RK_NoiseSampler:
         return x
 
 
+    def is_substep_noise_shared(self) -> bool:
+        return self.RK.rk_type in SAMPLERS_WITH_SHARED_SUBSTEP_NOISE and not self.EO(("substep_noise_independent", "classic_noise"))
+
     def get_substep_noise(self, sigma:Tensor, sigma_next:Tensor) -> Tensor:
-        if self.EO(("substep_noise_independent", "classic_noise")):
+        if not self.is_substep_noise_shared():
             return self.noise_generator_substep(sigma=sigma, sigma_next=sigma_next)
         if self.substep_noise is None:
             self.substep_noise = self.noise_generator_substep(sigma=sigma, sigma_next=sigma_next)
+            self.bong_iter_count_when_noise_drawn = self.RK.bong_iter_count
         return self.substep_noise.clone()
+
+    def should_skip_substep_noise_swap(self) -> bool:
+        # # check if bongmath has already spread this step's substep noise so we can prevent it from compounding during substep sde noise injection
+        if self.substep_noise is None or self.RK.bong_iter_count == self.bong_iter_count_when_noise_drawn:
+            return False
+        if not self.bongmath_note_shown:
+            self.bongmath_note_shown = True
+            RESplain(f"{self.RK.rk_type} shares one substep SDE noise per step: with bongmath on it is added at the first substep only and bongmath carries it to the rest.", level='debug')
+        return True
 
     def swap_noise_substep(self, x_0:Tensor, x_next:Tensor, brownian_sigma:Optional[Tensor]=None, brownian_sigma_next:Optional[Tensor]=None, mask:Optional[Tensor]=None, guide:Optional[Tensor]=None) -> Tensor:
         if self.sub_sigma_up_eta == 0   or   self.sub_sigma_next == 0:
+            return x_next
+        if self.should_skip_substep_noise_swap():
             return x_next
         
         brownian_sigma      = self.sub_sigma.clone()      if brownian_sigma      is None else brownian_sigma
@@ -700,6 +719,8 @@ class RK_NoiseSampler:
 
     def swap_noise_inv_substep(self, x_0:Tensor, x_next:Tensor, eta_substep:float, row:int, row_offset_multistep_stages:int, brownian_sigma:Optional[Tensor]=None, brownian_sigma_next:Optional[Tensor]=None, mask:Optional[Tensor]=None, guide:Optional[Tensor]=None) -> Tensor:
         if self.sub_sigma_up_eta == 0   or   self.sub_sigma_next == 0:
+            return x_next
+        if self.should_skip_substep_noise_swap():
             return x_next
         
         brownian_sigma      = self.sub_sigma.clone()      if brownian_sigma      is None else brownian_sigma

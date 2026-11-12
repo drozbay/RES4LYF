@@ -260,6 +260,10 @@ def get_sampler_name_list(nameOnly = False) -> list:
         sampler_name_list.append(full_sampler_name)
     return DualFormatList(sampler_name_list)
 
+# samplers whose substeps all take the same SDE noise within a step
+SAMPLERS_WITH_SHARED_SUBSTEP_NOISE = ("tsi_7s", "res_15s")
+
+
 def get_default_sampler_name(nameOnly = False) -> str:
     default_sampler_name = "res_2m"
     #find the key associated with the default value
