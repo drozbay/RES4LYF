@@ -720,6 +720,12 @@ class RK_Method_Beta:
                 eps_tmp_ = eps_.clone()
 
             rebuilt_rows = row + row_offset
+            # hybrid samplers: the epsilons from previous steps are stored relative to x_0, so they move with it
+            history_rows = slice(1, 1 + self.U.shape[1]) if (self.hybrid_stages > 0 and self.U is not None) else None
+            if history_rows is not None:
+                x_0_at_entry     = x_0
+                history_at_entry = eps_prev_[history_rows].clone()
+
             if 0 < rebuilt_rows < self.rows:
                 tableau = self.A[:self.rows, :self.rows].double().cpu()
                 step_size = h.double().cpu()
@@ -728,16 +734,39 @@ class RK_Method_Beta:
                 pass_matrix = stage_part - start_part
                 if self.EXPONENTIAL:
                     pass_matrix = pass_matrix * sigma.double().cpu()
+                if history_rows is not None:
+                    # the same check with the previous steps' epsilons included
+                    sigma_start    = sigma.double().cpu()
+                    stage_sigmas   = s_[:rebuilt_rows].double().cpu()
+                    history_weight = self.U[:self.rows].double().cpu().sum(dim=1)
+                    history_change = -1.0         if self.EXPONENTIAL else 1.0 / sigma_start
+                    eps_factor     = -sigma_start if self.EXPONENTIAL else 1.0
+
+                    x_0_move_from_eps        = -step_size * tableau[rebuilt_rows, :rebuilt_rows]
+                    x_0_move_from_last_move  = -step_size * history_weight[rebuilt_rows] * history_change
+                    stage_move_from_x_0_move = 1.0 + step_size * history_weight[:rebuilt_rows] * history_change
+                    stage_move_from_eps      = step_size * tableau[:rebuilt_rows, :rebuilt_rows]
+                    eps_from_x_0_move        = (1.0 - self.LINEAR_ANCHOR_X_0) * stage_move_from_x_0_move / stage_sigmas + self.LINEAR_ANCHOR_X_0 / sigma_start
+                    eps_from_stage_move      = (1.0 - self.LINEAR_ANCHOR_X_0) / stage_sigmas.view(-1, 1)
+
+                    pass_matrix = torch.zeros(rebuilt_rows + 1, rebuilt_rows + 1, dtype=torch.float64)   # last row and column are x_0's move
+                    pass_matrix[:rebuilt_rows, :rebuilt_rows] = eps_factor * (eps_from_stage_move * stage_move_from_eps + eps_from_x_0_move.view(-1, 1) * x_0_move_from_eps.view(1, -1))
+                    pass_matrix[:rebuilt_rows,  rebuilt_rows] = eps_factor * eps_from_x_0_move * x_0_move_from_last_move
+                    pass_matrix[ rebuilt_rows, :rebuilt_rows] = x_0_move_from_eps
+                    pass_matrix[ rebuilt_rows,  rebuilt_rows] = x_0_move_from_last_move
                 if torch.linalg.eigvals(pass_matrix).abs().max() > 1.0:
                     return x_0, x_, eps_
 
-            for i in range(100):     #bongmath for eps_prev_ not implemented?
+            for i in range(100):
                 eps_before_pass = eps_[:rebuilt_rows].clone()
                 x_0 = x_[row+row_offset] - h * self.zum(row+row_offset, eps_, eps_prev_)
                 
                 if self.EO("bong_iter_lock_x_0_ch_means"):
                     x_0 = x_0 - x_0.mean(dim=norm_dim, keepdim=True) + x_0_ch_means
                 
+                if history_rows is not None:
+                    eps_prev_[history_rows] = history_at_entry + self.get_epsilon_anchored(x_0, x_0_at_entry, sigma)
+
                 for rr in range(row+row_offset):
                     x_[rr] = x_0 + h * self.zum(rr, eps_, eps_prev_)
                 
@@ -786,6 +815,8 @@ class RK_Method_Beta:
                 x_0  = x_0_tmp  + bong_strength * (x_0  - x_0_tmp)
                 x_   = x_tmp_   + bong_strength * (x_   - x_tmp_)
                 eps_ = eps_tmp_ + bong_strength * (eps_ - eps_tmp_)
+                if history_rows is not None:
+                    eps_prev_[history_rows] = history_at_entry + bong_strength * (eps_prev_[history_rows] - history_at_entry)
         
         return x_0, x_, eps_ #,   yt_0, yt_
 
