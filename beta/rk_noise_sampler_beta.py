@@ -486,9 +486,13 @@ class RK_NoiseSampler:
             sigma_n_below_pure_noise = sigma_n.clamp(max=1 - 1e-4)
             noise_to_image      = sigma_n_below_pure_noise / (1 - sigma_n_below_pure_noise)
             noise_to_image_next = sigma_next_n             / (1 - sigma_next_n)
+            noise_fraction      = sigma_n
+            noise_fraction_next = sigma_next_n
         else:
             noise_to_image      = sigma_n
             noise_to_image_next = sigma_next_n
+            noise_fraction      = sigma      / (1 + sigma)
+            noise_fraction_next = sigma_next / (1 + sigma_next)
 
         match noise_mode:
             case "hard":
@@ -505,7 +509,7 @@ class RK_NoiseSampler:
                 if sd < 0:
                     sd = sigma_next
             case "sinusoidal":
-                eta_ratio = eta * torch.sin(torch.pi * sigma_next_n) ** 2
+                eta_ratio = eta * torch.sin(torch.pi * noise_fraction_next) ** 2
             case "eps":
                 eta_ratio = eta * torch.sqrt(1 - (noise_to_image_next/noise_to_image) ** 2)
 
@@ -515,13 +519,10 @@ class RK_NoiseSampler:
                 sigma_base = (sigmax * (1 - alpha) ** 0.5).to(sigma.dtype)
 
             case "hard_var":
-                sigma_var_n = (-1 + torch.sqrt(1 + 4 * sigma_n)) / 2
-                if sigma_next_n > sigma_var_n:
-                    eta_ratio  = 0
-                    sigma_base = sigma_next
-                else:
-                    eta_ratio  = eta
-                    sigma_base = torch.sqrt((sigma - sigma_next).abs() + 1e-10)
+                eta_ratio = eta
+                noise_fraction_var = (-1 + torch.sqrt(1 + 4 * noise_fraction)) / 2
+                if noise_fraction_next > noise_fraction_var:
+                    sigma_base = sigma_next * torch.sqrt((noise_fraction - noise_fraction_next).abs() + 1e-10) / noise_fraction_next
 
             case "hard_sq":
                 sigma_hat = sigma * (1 + eta)
