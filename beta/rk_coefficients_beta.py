@@ -1244,7 +1244,9 @@ def get_rk_methods_beta(rk_type       : str,
                         sigma_next    : Optional[Tensor] = None,
                         sigma_down    : Optional[Tensor] = None,
                         extra_options : Optional[str]    = None,
-                        history_cap   : Optional[int]    = None
+                        history_cap   : Optional[int]    = None,
+                        flow_model    : bool             = False,
+                        sigma_scale   : float            = 1.0
                         ):
     
     FSAL             = False
@@ -1279,6 +1281,36 @@ def get_rk_methods_beta(rk_type       : str,
         h_prev1_no_eta = sigma - prev_sigmas[1] if buffer_slots_filled >= 1 else None
         h_prev2_no_eta = sigma - prev_sigmas[2] if buffer_slots_filled >= 2 else None
         h_prev3_no_eta = sigma - prev_sigmas[3] if buffer_slots_filled >= 3 else None
+
+    # for flow models we should:
+    # use half log signal-to-noise for step lengths instead of sigma-based (comfyui does this for some samplers inconsistently like for dpmpp_2m_sde but not for dpmpp_2m).
+    # don't use a previous step that came from 100% noise (ie. sigma 1.0), warm up the next step with a 1st order sampler instead (ddim/euler)
+    multistep_classic_weights = multistep_classic or EO("multistep_classic_weights")
+    flow_multistep = flow_model and is_exponential(rk_type) and rk_type[-2:] in ("2m", "3m", "4m") and not multistep_classic_weights
+    flow_step_is_measurable = False
+    flow_answers_usable = 0
+    if flow_multistep:
+        multistep_startup_sigma = EO("multistep_startup_sigma", 0.0)
+        flow_sigma      = sigma      / sigma_scale
+        flow_sigma_down = sigma_down / sigma_scale
+        flow_prev_sigmas = prev_sigmas / sigma_scale
+
+        def half_log_snr(s):
+            if s >= 1:
+                s = torch.full_like(s, multistep_startup_sigma)
+            return torch.log((1 - s) / s)
+
+        flow_step_is_measurable = bool(0 < flow_sigma < 1 and 0 < flow_sigma_down < 1)
+        if flow_step_is_measurable:
+            for slot in range(1, buffer_slots_filled + 1):
+                made_at_pure_noise = flow_prev_sigmas[slot] >= 1
+                if flow_prev_sigmas[slot] <= 0 or (made_at_pure_noise and multistep_startup_sigma <= 0):
+                    break
+                flow_answers_usable = slot
+            h_flow = half_log_snr(flow_sigma_down) - half_log_snr(flow_sigma)
+            h_prev1_flow = half_log_snr(flow_sigma) - half_log_snr(flow_prev_sigmas[1]) if flow_answers_usable >= 1 else None
+            h_prev2_flow = half_log_snr(flow_sigma) - half_log_snr(flow_prev_sigmas[2]) if flow_answers_usable >= 2 else None
+            h_prev3_flow = half_log_snr(flow_sigma) - half_log_snr(flow_prev_sigmas[3]) if flow_answers_usable >= 3 else None
         
     if type(c1) == torch.Tensor:
         c1 = c1.item()
@@ -1320,6 +1352,9 @@ def get_rk_methods_beta(rk_type       : str,
         substep_names = {1: f"{family}_2s", 2: f"{family}_3s", 3: "res_4s_strehmel_weiner"}
         multistep_names = {1: "abnorsett_2m", 2: "abnorsett_3m", 3: "abnorsett_4m"} if rk_type.startswith("abnorsett") else substep_names
         stages = max(0, min(requested_stages, history_limit, distinct_slots))
+        stages_before_flow_rule = stages
+        if flow_multistep:
+            stages = min(stages, flow_answers_usable)
         if final_step:
             sampler_change_reason = "final"
             rk_type = multistep_final_sampler if multistep_final_sampler else "ddim"
@@ -1327,6 +1362,9 @@ def get_rk_methods_beta(rk_type       : str,
             sampler_change_reason = "fallback"
             rk_type = substep_names[requested_stages] if multistep_classic else "ddim"
             rk_type = multistep_fallback_sampler if multistep_fallback_sampler else rk_type
+        elif flow_step_is_measurable and stages == 0 and stages_before_flow_rule >= 1:
+            sampler_change_reason = "warmup"
+            rk_type = "ddim"
         elif stages == requested_stages:
             rk_type = multistep_names[requested_stages]
             multistep_stages = requested_stages
@@ -1342,6 +1380,13 @@ def get_rk_methods_beta(rk_type       : str,
             c2 = (-h_prev1_no_eta / h).item()
         if multistep_stages >= 2:
             c3 = (-h_prev2_no_eta / h).item()
+        if flow_multistep and multistep_stages >= 1:
+            h_in_loop, c2_in_loop, c3_in_loop = h, c2, c3
+            h = h_flow.to(h)
+            h_prev1_no_eta, h_prev2_no_eta, h_prev3_no_eta = h_prev1_flow, h_prev2_flow, h_prev3_flow
+            c2 = (-h_prev1_no_eta / h).item()
+            if multistep_stages >= 2:
+                c3 = (-h_prev2_no_eta / h).item()
 
     if rk_type[-3] == "h" and rk_type[-1] == "s": #hybrid method
         hybrid_order = multistep_buffer_size(rk_type) - 1
@@ -1520,7 +1565,7 @@ def get_rk_methods_beta(rk_type       : str,
             c1, c2 = 0, 1
             ci = [c1, c2]
             φ = Phi(h, ci, use_analytic_solution)
-            s1 = (torch.log(sigma / prev_sigmas[1]) / h).item()
+            s1 = (-h_prev1_no_eta / h).item()
 
             b2 = φ(2) / s1
 
@@ -1540,8 +1585,8 @@ def get_rk_methods_beta(rk_type       : str,
             c1, c2, c3 = 0, 0, 1
             ci = [c1, c2, c3]
             φ = Phi(h, ci, use_analytic_solution)
-            s1 = (torch.log(sigma / prev_sigmas[1]) / h).item()
-            s2 = (torch.log(sigma / prev_sigmas[2]) / h).item()
+            s1 = (-h_prev1_no_eta / h).item()
+            s2 = (-h_prev2_no_eta / h).item()
 
             b2 = (2*φ(3) - s2*φ(2)) / (s1*(s1 - s2))
             b3 = (2*φ(3) - s1*φ(2)) / (s2*(s2 - s1))
@@ -1563,9 +1608,9 @@ def get_rk_methods_beta(rk_type       : str,
             c1, c2, c3, c4 = 0, 0, 0, 1
             ci = [c1, c2, c3, c4]
             φ = Phi(h, ci, use_analytic_solution)
-            s1 = (torch.log(sigma / prev_sigmas[1]) / h).item()
-            s2 = (torch.log(sigma / prev_sigmas[2]) / h).item()
-            s3 = (torch.log(sigma / prev_sigmas[3]) / h).item()
+            s1 = (-h_prev1_no_eta / h).item()
+            s2 = (-h_prev2_no_eta / h).item()
+            s3 = (-h_prev3_no_eta / h).item()
 
             b2 = (6*φ(4) - 2*(s2 + s3)*φ(3) + s2*s3*φ(2)) / (s1*(s1 - s2)*(s1 - s3))
             b3 = (6*φ(4) - 2*(s1 + s3)*φ(3) + s1*s3*φ(2)) / (s2*(s2 - s1)*(s2 - s3))
@@ -3020,6 +3065,25 @@ def get_rk_methods_beta(rk_type       : str,
         a = scale_all(a, -sigma.item())
         b = scale_all(b, -sigma.item())
 
+    if flow_multistep and multistep_stages >= 1:
+        # The tableau above was built on the flow clock. It is the sampler run on y = x / (1 - sigma), whose noise
+        # level sigma / (1 - sigma) has -log equal to that clock:
+        #     y_down = y_0 + h_flow * sum(b_j * (D_j - y_0)),   sum(b_j) * h_flow = 1 - exp(-h_flow)
+        # Multiplying by (1 - sigma_down), and using (1 - sigma_down) * exp(-h_flow) / (1 - sigma) = sigma_down / sigma:
+        #     x_down = x_0 + (1 - sigma_down) * h_flow * sum(b_j * (D_j - x_0))
+        # (sigma and sigma_down at the latent's real noise level; their ratio is the same on a rescaled schedule.)
+        # The loop computes x_0 + h_in_loop * sum(b_j * (D_j - x_0)), so each b_j is rescaled to match, and the
+        # history positions go back to the loop's own scale, where they give the stored sigmas.
+        # Checks: with one answer the step is ddim on both clocks; tests/test_flow_multistep_clock.py compares the
+        # multistep forms with the same sampler run directly on y. Derivation by Claude, 2026-11-13.
+        back_to_loop_scale = ((1 - flow_sigma_down) * h / h_in_loop).item()
+        b = [[weight * back_to_loop_scale for weight in row] for row in b]
+        h = h_in_loop
+        if not rk_type.startswith("abnorsett"):
+            ci[1] = c2_in_loop
+            if multistep_stages >= 2:
+                ci[2] = c3_in_loop
+
     history_weight_limit = EO("multistep_history_weight_limit", 8.0)
     history_stages = max(multistep_stages, hybrid_stages)
     if history_stages >= 1 and history_weight_limit > 0 and is_exponential(primary_rk_type):
@@ -3031,7 +3095,7 @@ def get_rk_methods_beta(rk_type       : str,
         if history_weight_size > history_weight_limit:
             RESplain(f"step {step}: {primary_rk_type} history weights {history_weight_size:.2f} over {history_weight_limit}, one history point fewer", debug='debug')
             return get_rk_methods_beta(primary_rk_type, h, c1_requested, c2_requested, c3_requested, h_prev, step, history_steps, prev_sigmas, sigmas, sigma, sigma_next, sigma_down, extra_options,
-                                       history_cap=history_stages - 1)
+                                       history_cap=history_stages - 1, flow_model=flow_model, sigma_scale=sigma_scale)
 
     # Log when sampler differs from primary
     is_normal_multistep = (
@@ -3044,6 +3108,8 @@ def get_rk_methods_beta(rk_type       : str,
         if sampler_change_reason == "fallback":
             h_val = h_no_eta.item() if isinstance(h_no_eta, torch.Tensor) else h_no_eta
             reason_str = f" (fallback, h={h_val:.4f})"
+        elif sampler_change_reason == "warmup":
+            reason_str = " (multistep warmup)"
         elif sampler_change_reason == "initial":
             reason_str = " (initial warmup step)"
         elif sampler_change_reason == "ramp" and hybrid_stages:

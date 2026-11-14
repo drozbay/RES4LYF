@@ -833,7 +833,7 @@ def sample_rk_beta(
             eta_substep = 0.
 
         NS.set_sde_step(sigma, sigma_next, eta, overshoot, s_noise)
-        RK.set_coeff(rk_type, NS.h, c1, c2, c3, step, sigmas, NS.sigma_down, history_steps, data_prev_sigmas_)
+        RK.set_coeff(rk_type, NS.h, c1, c2, c3, step, sigmas, NS.sigma_down, history_steps, data_prev_sigmas_, sigma_scale)
         NS.set_substep_list(RK)
 
         if (noise_scaling_eta > 0 or noise_scaling_weight != 0) and noise_scaling_type != "model_d":

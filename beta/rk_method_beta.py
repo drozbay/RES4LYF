@@ -3,6 +3,7 @@ from torch import Tensor
 from typing import Optional, Callable, Tuple, List, Dict, Any, Union
 
 import comfy.model_patcher
+import comfy.model_sampling
 import comfy.supported_models
 
 import itertools 
@@ -59,6 +60,7 @@ class RK_Method_Beta:
         self.IMPLICIT                    : str                      = rk_type in get_implicit_sampler_name_list(nameOnly=True)
         self.EXPONENTIAL                 : bool                     = RK_Method_Beta.is_exponential(rk_type)
         self.VE_MODEL                    : bool                     = VE_MODEL
+        self.FLOW_MODEL                  : bool                     = isinstance(model_sampling, comfy.model_sampling.CONST)
 
         self.SYNC_SUBSTEP_MEAN_CW        : bool                     = noise_boost_normalize
 
@@ -326,6 +328,7 @@ class RK_Method_Beta:
                 sigma_down : Optional[Tensor] = None,
                 history_steps : int = 0,
                 prev_sigmas : Optional[Tensor] = None,
+                sigma_scale : float = 1.0,
                 ) -> None:
 
         self.rk_type     = rk_type
@@ -350,6 +353,8 @@ class RK_Method_Beta:
                                                                                     sigma_next,
                                                                                     sigma_down,
                                                                                     self.extra_options,
+                                                                                    flow_model  = self.FLOW_MODEL,
+                                                                                    sigma_scale = sigma_scale,
                                                                                     )
         
         self.multistep_stages = multistep_stages
