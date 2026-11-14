@@ -17,6 +17,8 @@ from ..res4lyf             import RESplain, is_debug_logging_enabled
 
 MAX_STEPS = 10000
 
+LOOP_SETTLED_TOLERANCE = 1 / 101010
+
 
 def get_data_from_step   (x:Tensor, x_next:Tensor, sigma:Tensor, sigma_next:Tensor) -> Tensor:
     h = sigma_next - sigma
@@ -814,7 +816,12 @@ class RK_Method_Beta:
                         else:
                             eps_[rr] = self.get_epsilon(x_0, x_[rr], data_[rr], sigma, s_[rr])
                     
-                if torch.equal(eps_[:rebuilt_rows], eps_before_pass):
+                # stop the bongmath loop when the change in epsilons is small
+                if rebuilt_rows == 0:
+                    break
+                largest_change  = (eps_[:rebuilt_rows] - eps_before_pass).abs().max()
+                largest_epsilon = eps_[:rebuilt_rows].abs().max()
+                if largest_change <= largest_epsilon * LOOP_SETTLED_TOLERANCE:
                     break
 
             self.bong_iter_count += 1
@@ -959,7 +966,10 @@ class RK_Method_Beta:
                     
                 if newton_iter_sequence == "double":
                     break
-            if torch.equal(eps_[iterated_rows], eps_before_pass):
+            # stop the newton loop when the change in epsilons is small
+            largest_change  = (eps_[iterated_rows] - eps_before_pass).abs().max()
+            largest_epsilon = eps_[iterated_rows].abs().max()
+            if largest_change <= largest_epsilon * LOOP_SETTLED_TOLERANCE:
                 break
         
         return x_, eps_
