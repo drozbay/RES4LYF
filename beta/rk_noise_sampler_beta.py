@@ -536,7 +536,7 @@ class RK_NoiseSampler:
                     alpha_ratio = torch.ones_like(sigma)
 
             case "vpsde":
-                alpha_ratio, sd, su = self.get_vpsde_step_RF(sigma, sigma_next, eta)
+                eta_ratio = eta * noise_fraction * torch.sqrt(noise_fraction - noise_fraction_next) / noise_fraction_next
 
             case "er4":
                 noise_scaler = lambda s: s * ((s ** eta).exp() + 10.0)
@@ -558,14 +558,7 @@ class RK_NoiseSampler:
         alpha_ratio = torch.nan_to_num(alpha_ratio, 1.0)
 
         return su, sigma, sd, alpha_ratio
-    
-    def get_vpsde_step_RF(self, sigma:Tensor, sigma_next:Tensor, eta:float) -> Tuple[Tensor,Tensor,Tensor]:
-        dt          = sigma - sigma_next
-        sigma_up    = eta * sigma * dt**0.5
-        alpha_ratio = 1 - dt * (eta**2/4) * (1 + sigma)
-        sigma_down  = sigma_next - (eta/4)*sigma*(1-sigma)*(sigma - sigma_next)
-        return sigma_up, sigma_down, alpha_ratio
-    
+
     def linear_noise_init(self, y:Tensor, sigma_curr:Tensor, x_base:Optional[Tensor]=None, x_curr:Optional[Tensor]=None, mask:Optional[Tensor]=None) -> Tensor: 
 
         y_noised = (self.sigma_max - sigma_curr) * y + sigma_curr * self.init_noise
