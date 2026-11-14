@@ -1311,6 +1311,21 @@ def get_rk_methods_beta(rk_type       : str,
             h_prev1_flow = half_log_snr(flow_sigma) - half_log_snr(flow_prev_sigmas[1]) if flow_answers_usable >= 1 else None
             h_prev2_flow = half_log_snr(flow_sigma) - half_log_snr(flow_prev_sigmas[2]) if flow_answers_usable >= 2 else None
             h_prev3_flow = half_log_snr(flow_sigma) - half_log_snr(flow_prev_sigmas[3]) if flow_answers_usable >= 3 else None
+
+    # deis keeps its own sigma scale on a flow model and follows the same rule for an answer made at pure noise.
+    flow_deis = flow_model and rk_type[:4] == "deis" and not multistep_classic_weights
+    deis_prev_sigmas = prev_sigmas
+    if flow_deis:
+        multistep_startup_sigma = EO("multistep_startup_sigma", 0.0)
+        made_at_pure_noise = prev_sigmas / sigma_scale >= 1
+        if multistep_startup_sigma > 0:
+            deis_prev_sigmas = torch.where(made_at_pure_noise, torch.full_like(prev_sigmas, multistep_startup_sigma * sigma_scale), prev_sigmas)
+            flow_answers_usable = buffer_slots_filled
+        else:
+            for slot in range(1, buffer_slots_filled + 1):
+                if made_at_pure_noise[slot]:
+                    break
+                flow_answers_usable = slot
         
     if type(c1) == torch.Tensor:
         c1 = c1.item()
@@ -1331,9 +1346,15 @@ def get_rk_methods_beta(rk_type       : str,
     if rk_type[:4] == "deis":
         requested_stages = multistep_buffer_size(rk_type) - 1
         stages = max(0, min(requested_stages, history_limit, distinct_slots))
+        stages_before_flow_rule = stages
+        if flow_deis:
+            stages = min(stages, flow_answers_usable)
         if final_step:
             sampler_change_reason = "final"
             rk_type = multistep_final_sampler if multistep_final_sampler else "euler"
+        elif flow_deis and stages == 0 and stages_before_flow_rule >= 1:
+            sampler_change_reason = "warmup"
+            rk_type = "euler"
         elif stages == requested_stages:
             rk_type = "deis"
             multistep_stages = stages
@@ -1422,7 +1443,7 @@ def get_rk_methods_beta(rk_type       : str,
 
     match rk_type:
         case "deis": 
-            local_sigmas = torch.cat((prev_sigmas[1:multistep_stages+1].flip(0), sigma.unsqueeze(0), sigma_next.unsqueeze(0)))
+            local_sigmas = torch.cat((deis_prev_sigmas[1:multistep_stages+1].flip(0), sigma.unsqueeze(0), sigma_next.unsqueeze(0)))
             coeff_list = get_deis_coeff_list(local_sigmas, multistep_stages+1, deis_mode="rhoab")
             coeff_list = [[elem / h for elem in inner_list] for inner_list in coeff_list]
             if multistep_stages == 1:
