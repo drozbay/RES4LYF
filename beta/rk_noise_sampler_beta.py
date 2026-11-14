@@ -482,22 +482,32 @@ class RK_NoiseSampler:
         sigma_n      = sigma      / sigmax
         sigma_next_n = sigma_next / sigmax
 
+        if VARIANCE_PRESERVING:
+            sigma_n_below_pure_noise = sigma_n.clamp(max=1 - 1e-4)
+            noise_to_image      = sigma_n_below_pure_noise / (1 - sigma_n_below_pure_noise)
+            noise_to_image_next = sigma_next_n             / (1 - sigma_next_n)
+        else:
+            noise_to_image      = sigma_n
+            noise_to_image_next = sigma_next_n
+
         match noise_mode:
             case "hard":
                 eta_ratio = eta
             case "exp":
-                h = -(sigma_next_n/sigma_n).log()
+                h = -(noise_to_image_next/noise_to_image).log()
                 eta_ratio = (1 - (-2*eta*h).exp())**.5
             case "soft":
-                eta_ratio = 1-(1 - eta) + eta * (sigma_next_n / sigma_n)
+                sd = sigma_next * (1 - eta * (1 - sigma_next_n / sigma_n))
             case "softer":
-                eta_ratio = 1-torch.sqrt(1 - (eta**2 * (sigma_n**2 - sigma_next_n**2)) / sigma_n**2)
+                sd = sigma_next * torch.sqrt(1 - (eta**2 * (sigma_n**2 - sigma_next_n**2)) / sigma_n**2)
             case "soft-linear":
-                eta_ratio = 1-eta * (sigma_next_n - sigma_n)
+                sd = sigma_next + eta * (sigma_next - sigma)
+                if sd < 0:
+                    sd = sigma_next
             case "sinusoidal":
                 eta_ratio = eta * torch.sin(torch.pi * sigma_next_n) ** 2
             case "eps":
-                eta_ratio = eta * torch.sqrt((sigma_next_n/sigma_n) ** 2 * (sigma_n ** 2 - sigma_next_n ** 2) )
+                eta_ratio = eta * torch.sqrt(1 - (noise_to_image_next/noise_to_image) ** 2)
 
             case "lorentzian":
                 eta_ratio  = eta
@@ -537,6 +547,10 @@ class RK_NoiseSampler:
         if eta_ratio is not None:
             sud = sigma_base * eta_fn(eta_ratio)
             alpha_ratio, sd, su = self.get_sde_coeff(sigma_next, *sud_fn(sud), eta, VARIANCE_PRESERVING)
+        elif su is None and sd is not None:
+            alpha_ratio, sd, su = self.get_sde_coeff(sigma_next, sd, None, eta, VARIANCE_PRESERVING)
+            if su >= sigma_next:
+                alpha_ratio, sd, su = self.get_sde_coeff(sigma_next, None, su, eta, VARIANCE_PRESERVING)
         
         su          = torch.nan_to_num(su,          0.0)
         sd          = torch.nan_to_num(sd,    float(sigma_next))
