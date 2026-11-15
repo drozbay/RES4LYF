@@ -1010,7 +1010,8 @@ def sample_rk_beta(
                                                                                                                         pseudoimplicit_row_weights, pseudoimplicit_step_weights, full_iter, BONGMATH)
                         
                         # PREPARE MODEL CALL
-                        if LG.guide_mode in GUIDE_MODE_NAMES_PSEUDOIMPLICIT and (step > 0 or not SKIP_PSEUDO) and (LG.lgw[step_sched] > 0 or LG.lgw_inv[step_sched] > 0) and x_row_pseudoimplicit is not None:
+                        model_call_uses_pseudoimplicit_stage = LG.guide_mode in GUIDE_MODE_NAMES_PSEUDOIMPLICIT and (step > 0 or not SKIP_PSEUDO) and (LG.lgw[step_sched] > 0 or LG.lgw_inv[step_sched] > 0) and x_row_pseudoimplicit is not None
+                        if model_call_uses_pseudoimplicit_stage:
 
                             x_tmp =     x_row_pseudoimplicit 
                             s_tmp = sub_sigma_pseudoimplicit 
@@ -1190,7 +1191,7 @@ def sample_rk_beta(
                             if s_tmp == 0:
                                 break
                             x_, eps_ = RK.newton_iter(x_0, x_, eps_, eps_prev_, data_, NS.s_, row, NS.h, sigmas, step, "pre", SYNC_GUIDE_ACTIVE) # will this do anything? not x_tmp
-                            if RK.IMPLICIT and row > 0:
+                            if RK.IMPLICIT and row > 0 and not model_call_uses_pseudoimplicit_stage:
                                 if not LG.guide_mode.startswith("flow") or (LG.lgw[step_sched] == 0 and LG.lgw[step+1] == 0   and   LG.lgw_inv[step_sched] == 0 and LG.lgw_inv[step+1] == 0):
                                     x_row_tmp = NS.swap_noise_substep(x_0, x_[row+RK.row_offset], mask=sde_mask, guide=LG.y0)
                                     
