@@ -1166,7 +1166,7 @@ def sample_rk_beta(
                                                             eps_[ms] = sync_mask * eps_x_[ms]  +  (1-sync_mask) * eps_x2y_[ms]  +  weight_mask * (-eps_x2y_[ms] + (noise_bongflow-y0_bongflow))
 
                                             
-                                        if BONGMATH and step < sigmas.shape[0]-1 and sigma > 0.03 and not EO("disable_implicit_prebong"):
+                                        if BONGMATH and step < sigmas.shape[0]-1 and not EO("disable_implicit_prebong"):
                                             BONGMATH_Y = SYNC_GUIDE_ACTIVE
                                             
                                             x_0, x_, eps_ = RK.bong_iter(x_0, x_, eps_, eps_prev_, data_, sigma, NS.s_, row, RK.row_offset, NS.h, step, step_sched,
@@ -1997,22 +1997,19 @@ def sample_rk_beta(
                                         if EO("sync_x2y"):
                                             eps_[ms] = sync_mask * eps_x_[ms]  +  (1-sync_mask) * eps_x2y_[ms]  +  weight_mask * (-eps_x2y_[ms] + (noise_bongflow-y0_bongflow))
 
-                    if BONGMATH and NS.s_[row] > RK.sigma_min and NS.h < RK.sigma_max/2   and   (diag_iter == implicit_steps_diag or EO("enable_diag_explicit_bongmath_all"))   and not EO("disable_terminal_bongmath"):
-                        if step == 0 and UNSAMPLE:
-                            pass
-                        elif full_iter == implicit_steps_full or not EO("disable_fully_explicit_bongmath_except_final"):
-                            if sigma > 0.03:
-                                BONGMATH_Y = SYNC_GUIDE_ACTIVE
-                                x_0, x_, eps_ = RK.bong_iter(x_0, x_, eps_, eps_prev_, data_, sigma, NS.s_, row, RK.row_offset, NS.h, step, step_sched,
-                                                            BONGMATH_Y, y0_bongflow, noise_bongflow, eps_x_, eps_y_, data_x_, data_y_, LG)
-                                #                            BONGMATH_Y, y0_bongflow, noise_bongflow, eps_x_, eps_y_, eps_x2y_, data_x_, LG)
-                                #if EO("eps_adain_smartnoise_bongmath"):
-                                if LG.ADAIN_NOISE_MODE == "smart":
-                                    if VE_MODEL:
-                                        z_[:NS.s_.shape[0], ...] = (x_ - data_)[:NS.s_.shape[0], ...] / NS.s_.view(-1,*[1]*(x_.ndim-1))
-                                    else:
-                                        z_[:NS.s_.shape[0], ...] = (x_[:NS.s_.shape[0], ...] - (NS.sigma_max - NS.s_.view(-1,*[1]*(x_.ndim-1)))*data_[:NS.s_.shape[0], ...])[:NS.s_.shape[0], ...] / NS.s_.view(-1,*[1]*(x_.ndim-1))
-                                    RK.update_transformer_options({'z_' : z_})
+                    if BONGMATH   and   (diag_iter == implicit_steps_diag or EO("enable_diag_explicit_bongmath_all"))   and not EO("disable_terminal_bongmath"):
+                        if full_iter == implicit_steps_full or not EO("disable_fully_explicit_bongmath_except_final"):
+                            BONGMATH_Y = SYNC_GUIDE_ACTIVE
+                            x_0, x_, eps_ = RK.bong_iter(x_0, x_, eps_, eps_prev_, data_, sigma, NS.s_, row, RK.row_offset, NS.h, step, step_sched,
+                                                        BONGMATH_Y, y0_bongflow, noise_bongflow, eps_x_, eps_y_, data_x_, data_y_, LG)
+                            #                            BONGMATH_Y, y0_bongflow, noise_bongflow, eps_x_, eps_y_, eps_x2y_, data_x_, LG)
+                            #if EO("eps_adain_smartnoise_bongmath"):
+                            if LG.ADAIN_NOISE_MODE == "smart":
+                                if VE_MODEL:
+                                    z_[:NS.s_.shape[0], ...] = (x_ - data_)[:NS.s_.shape[0], ...] / NS.s_.view(-1,*[1]*(x_.ndim-1))
+                                else:
+                                    z_[:NS.s_.shape[0], ...] = (x_[:NS.s_.shape[0], ...] - (NS.sigma_max - NS.s_.view(-1,*[1]*(x_.ndim-1)))*data_[:NS.s_.shape[0], ...])[:NS.s_.shape[0], ...] / NS.s_.view(-1,*[1]*(x_.ndim-1))
+                                RK.update_transformer_options({'z_' : z_})
                     diag_iter += 1
 
                     #progress_bar.update( round(1 / implicit_steps_total, 2) )
