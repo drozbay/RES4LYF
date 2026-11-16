@@ -67,7 +67,7 @@ class LatentGuide:
             if isinstance(val, Tensor):
                 setattr(self, attr, val.to(device=device, dtype=clamp_dtype(val.dtype, device)))
         # Handle list-of-tensor attributes
-        for list_attr in ('x_lying_', 's_lying_'):
+        for list_attr in ('x_lying_', 'x_lying_with_substep_noise_', 's_lying_'):
             val = getattr(self, list_attr, None)
             if isinstance(val, list):
                 setattr(self, list_attr, [t.to(device=device, dtype=clamp_dtype(t.dtype, device)) if isinstance(t, Tensor) else t for t in val])
@@ -132,6 +132,7 @@ class LatentGuide:
         self.mask_style_pos            = None
         self.mask_style_neg            = None
         self.x_lying_                  = None
+        self.x_lying_with_substep_noise_ = None
         self.s_lying_                  = None
         
         self.LGW_MASK_RESCALE_MIN      = LGW_MASK_RESCALE_MIN
@@ -1272,8 +1273,10 @@ class LatentGuide:
             else:
                 x_row_pseudoimplicit     = self.x_lying_[row]
                 sub_sigma_pseudoimplicit = self.s_lying_[row]
+                x_row_pseudoimplicit_with_substep_noise = self.x_lying_with_substep_noise_[row]
 
 
+        x_row_with_substep_noise = None
 
         if RK.IMPLICIT:
             x_ = RK.update_substep(x_0,
@@ -1288,7 +1291,6 @@ class LatentGuide:
 
 
             if row > 0:
-                x_[row] = NS.swap_noise_substep(x_0, x_[row])
                 if BONGMATH and step < sigmas.shape[0]-1 and not self.EO("disable_pseudoimplicit_bongmath"):
                     x_0, x_, eps_ = RK.bong_iter(x_0,
                                                 x_,
@@ -1303,6 +1305,8 @@ class LatentGuide:
                                                 step,
                                                 step_sched,
                                                 )
+                if "fully_pseudoimplicit" not in self.guide_mode:
+                    x_row_with_substep_noise = NS.swap_noise_substep(x_0, x_[row])
         else:
             eps_[row] = RK.get_epsilon(x_0, x_[row], denoised_prev, sigma, NS.s_[row])
 
@@ -1326,6 +1330,35 @@ class LatentGuide:
                 maxmin_ratio *= row / RK.rows
 
             sub_sigma_2 = NS.sub_sigma - maxmin_ratio * (NS.sub_sigma * pseudoimplicit_row_weights[row] * pseudoimplicit_step_weights[full_iter] * self.lgw[step_sched])
+
+            x_row_pseudoimplicit_with_substep_noise = None
+            if x_row_with_substep_noise is not None:
+                eps_substep_guide_with_noise     = torch.zeros_like(x_0)
+                eps_substep_guide_inv_with_noise = torch.zeros_like(x_0)
+                if self.HAS_LATENT_GUIDE:
+                    eps_substep_guide_with_noise     = RK.get_guide_epsilon(x_0, x_row_with_substep_noise, y0,     sigma, NS.s_[row], NS.sigma_down, None)
+                if self.HAS_LATENT_GUIDE_INV:
+                    eps_substep_guide_inv_with_noise = RK.get_guide_epsilon(x_0, x_row_with_substep_noise, y0_inv, sigma, NS.s_[row], NS.sigma_down, None)
+
+                eps_row_without_guide = eps_[row].clone()
+
+                eps_ = self.process_channelwise(x_0,
+                                                eps_,
+                                                data_,
+                                                row,
+                                                eps_substep_guide_with_noise,
+                                                eps_substep_guide_inv_with_noise,
+                                                y0,
+                                                y0_inv,
+                                                lgw_mask,
+                                                lgw_mask_inv,
+                                                use_projection = self.guide_mode in {"pseudoimplicit_projection", "pseudoimplicit_projection_cw"},
+                                                channelwise    = self.guide_mode in {"pseudoimplicit_cw",         "pseudoimplicit_projection_cw"},
+                                                )
+
+                x_row_pseudoimplicit_with_substep_noise = x_row_with_substep_noise + RK.h_fn(sub_sigma_2, NS.sub_sigma) * eps_[row]
+
+                eps_[row] = eps_row_without_guide
 
             eps_tmp_ = eps_.clone()
 
@@ -1354,6 +1387,8 @@ class LatentGuide:
             eps_                     = eps_tmp_
             x_row_pseudoimplicit     = x_row_tmp
             sub_sigma_pseudoimplicit = sub_sigma_2
+            if x_row_pseudoimplicit_with_substep_noise is None:
+                x_row_pseudoimplicit_with_substep_noise = x_row_tmp
 
 
         if RK.IMPLICIT and BONGMATH and step < sigmas.shape[0]-1 and not self.EO("disable_pseudobongmath"):
@@ -1373,7 +1408,7 @@ class LatentGuide:
                                         step_sched,
                                         )
 
-        return x_0, x_, eps_, x_row_pseudoimplicit, sub_sigma_pseudoimplicit
+        return x_0, x_, eps_, x_row_pseudoimplicit_with_substep_noise, sub_sigma_pseudoimplicit
 
 
 
@@ -1422,6 +1457,7 @@ class LatentGuide:
         # PREPARE FULLY PSEUDOIMPLICIT GUIDES
         if self.guide_mode in {"fully_pseudoimplicit", "fully_pseudoimplicit_cw", "fully_pseudoimplicit_projection", "fully_pseudoimplicit_projection_cw"} and (self.lgw[step_sched] > 0 or self.lgw_inv[step_sched] > 0):
             x_lying_   = x_.clone()
+            x_lying_with_substep_noise_ = x_.clone()
             eps_lying_ = eps_.clone()
             s_lying_   = []
 
@@ -1433,6 +1469,8 @@ class LatentGuide:
                 fully_sub_sigma_2 =  NS.sub_sigma - maxmin_ratio * (NS.sub_sigma * pseudoimplicit_row_weights[r] * pseudoimplicit_step_weights[full_iter] * self.lgw[step_sched])
 
                 s_lying_.append(fully_sub_sigma_2)
+
+                x_row_with_substep_noise = None
 
                 if RK.IMPLICIT:
                     x_ = RK.update_substep(x_0,
@@ -1447,7 +1485,6 @@ class LatentGuide:
 
 
                     if r > 0:
-                        x_[r] = NS.swap_noise_substep(x_0, x_[r])
                         if BONGMATH and step < sigmas.shape[0]-1 and not self.EO("disable_fully_pseudoimplicit_bongmath"):
                             x_0, x_, eps_ = RK.bong_iter(x_0,
                                                         x_,
@@ -1462,9 +1499,38 @@ class LatentGuide:
                                                         step,
                                                         step_sched,
                                                         )
+                        x_row_with_substep_noise = NS.swap_noise_substep(x_0, x_[r])
 
                 if self.EO("fully_pseudoimplicit_denoised_prev"):
                     eps_[r] = RK.get_epsilon(x_0, x_[r], denoised_prev, sigma, NS.s_[r])
+
+                if x_row_with_substep_noise is not None:
+                    eps_substep_guide_with_noise     = torch.zeros_like(x_0)
+                    eps_substep_guide_inv_with_noise = torch.zeros_like(x_0)
+                    if self.HAS_LATENT_GUIDE:
+                        eps_substep_guide_with_noise     = RK.get_guide_epsilon(x_0, x_row_with_substep_noise, y0,     sigma, NS.s_[r], NS.sigma_down, None)
+                    if self.HAS_LATENT_GUIDE_INV:
+                        eps_substep_guide_inv_with_noise = RK.get_guide_epsilon(x_0, x_row_with_substep_noise, y0_inv, sigma, NS.s_[r], NS.sigma_down, None)
+
+                    eps_row_without_guide = eps_[r].clone()
+
+                    eps_ = self.process_channelwise(x_0,
+                                                    eps_,
+                                                    data_,
+                                                    r,
+                                                    eps_substep_guide_with_noise,
+                                                    eps_substep_guide_inv_with_noise,
+                                                    y0,
+                                                    y0_inv,
+                                                    lgw_mask,
+                                                    lgw_mask_inv,
+                                                    use_projection = self.guide_mode in {"fully_pseudoimplicit_projection", "fully_pseudoimplicit_projection_cw"},
+                                                    channelwise    = self.guide_mode in {"fully_pseudoimplicit_cw",         "fully_pseudoimplicit_projection_cw"},
+                                                    )
+
+                    x_lying_with_substep_noise_[r] = x_row_with_substep_noise + RK.h_fn(fully_sub_sigma_2, NS.sub_sigma) * eps_[r]
+
+                    eps_[r] = eps_row_without_guide
 
                 eps_substep_guide     = torch.zeros_like(x_0)
                 eps_substep_guide_inv = torch.zeros_like(x_0)
@@ -1489,7 +1555,9 @@ class LatentGuide:
                                                 )
 
                 x_lying_[r]   = x_[r] + RK.h_fn(fully_sub_sigma_2, NS.sub_sigma) * eps_[r]
-                data_lying    = x_[r] + RK.h_fn(0,                 NS.s_[r])     * eps_[r]
+                if x_row_with_substep_noise is None:
+                    x_lying_with_substep_noise_[r] = x_lying_[r]
+                data_lying    = x_[r] + RK.h_fn(0,               NS.s_[r])     * eps_[r]
 
                 eps_lying_[r] = RK.get_epsilon(x_0, x_[r], data_lying, sigma, NS.s_[r])
 
@@ -1512,6 +1580,7 @@ class LatentGuide:
                                         )
 
             self.x_lying_ = x_lying_
+            self.x_lying_with_substep_noise_ = x_lying_with_substep_noise_
             self.s_lying_ = s_lying_
 
         return x_0, x_, eps_ 
