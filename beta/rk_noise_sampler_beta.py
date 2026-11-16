@@ -74,13 +74,15 @@ class RK_NoiseSampler:
                 step          : int=0,
                 device        : str=None,
                 dtype         : torch.dtype=torch.float64,
-                extra_options : str=""
+                extra_options : str="",
+                sde_mask      : Optional[Tensor]=None,
                 ):
 
         self.device                 = device if device is not None else get_torch_device()
         self.dtype                  = dtype
         
         self.model                  = model
+        self.sde_mask               = sde_mask
 
         if has_nested_attr(model, "inner_model.inner_model.model_sampling"):
             model_sampling = model.inner_model.inner_model.model_sampling
@@ -637,7 +639,7 @@ class RK_NoiseSampler:
         return y_noised
 
 
-    def swap_noise_step(self, x_0:Tensor, x_next:Tensor, brownian_sigma:Optional[Tensor]=None, brownian_sigma_next:Optional[Tensor]=None, mask:Optional[Tensor]=None) -> Tensor:
+    def swap_noise_step(self, x_0:Tensor, x_next:Tensor, brownian_sigma:Optional[Tensor]=None, brownian_sigma_next:Optional[Tensor]=None) -> Tensor:
         if self.sigma_up_eta == 0   or   self.sigma_next == 0:
             return x_next
 
@@ -661,8 +663,8 @@ class RK_NoiseSampler:
         x_noised = self.alpha_ratio_eta * (denoised_next + self.sigma_down_eta * eps_next) + self.sigma_up_eta * noise * self.s_noise
         x_noised = self.blend_av_eta(x_noised, x_next)
 
-        if mask is not None:
-            x = mask * x_noised + (1-mask) * x_next
+        if self.sde_mask is not None:
+            x = self.sde_mask * x_noised + (1-self.sde_mask) * x_next
         else:
             x = x_noised
         
@@ -689,7 +691,7 @@ class RK_NoiseSampler:
             RESplain(f"{self.RK.rk_type} shares one substep SDE noise per step: with bongmath on it is added at the first substep only and bongmath carries it to the rest.", level='debug')
         return True
 
-    def swap_noise_substep(self, x_0:Tensor, x_next:Tensor, brownian_sigma:Optional[Tensor]=None, brownian_sigma_next:Optional[Tensor]=None, mask:Optional[Tensor]=None, guide:Optional[Tensor]=None) -> Tensor:
+    def swap_noise_substep(self, x_0:Tensor, x_next:Tensor, brownian_sigma:Optional[Tensor]=None, brownian_sigma_next:Optional[Tensor]=None, guide:Optional[Tensor]=None) -> Tensor:
         if self.sub_sigma_up_eta == 0   or   self.sub_sigma_next == 0:
             return x_next
         if self.should_skip_substep_noise_swap():
@@ -715,8 +717,8 @@ class RK_NoiseSampler:
         x_noised = self.sub_alpha_ratio_eta * (denoised_next + self.sub_sigma_down_eta * eps_next) + self.sub_sigma_up_eta * noise * self.s_noise_substep
         x_noised = self.blend_av_eta(x_noised, x_next)
 
-        if mask is not None:
-            x = mask * x_noised + (1-mask) * x_next
+        if self.sde_mask is not None:
+            x = self.sde_mask * x_noised + (1-self.sde_mask) * x_next
         else:
             x = x_noised
         

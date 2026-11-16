@@ -404,7 +404,7 @@ def sample_rk_beta(
 
     # SETUP SIGMAS
     sigmas_orig = sigmas.clone()
-    NS               = RK_NoiseSampler(RK, model, device=work_device, dtype=default_dtype, extra_options=extra_options)
+    NS               = RK_NoiseSampler(RK, model, device=work_device, dtype=default_dtype, extra_options=extra_options, sde_mask=sde_mask)
     sigmas, UNSAMPLE = NS.prepare_sigmas(sigmas, sigmas_override, d_noise, d_noise_start_step, sampler_mode)
     sigma_scale      = d_noise if d_noise_start_step == 0 else 1.0
     if UNSAMPLE and sigmas_orig[0] == 0.0 and sigmas_orig[0] != sigmas[0] and len(sigmas_orig) > 2 and sigmas_orig[1] < sigmas_orig[2]:
@@ -1193,7 +1193,7 @@ def sample_rk_beta(
                             x_, eps_ = RK.newton_iter(x_0, x_, eps_, eps_prev_, data_, NS.s_, row, NS.h, sigmas, step, "pre", SYNC_GUIDE_ACTIVE) # will this do anything? not x_tmp
                             if RK.IMPLICIT and row > 0 and not model_call_uses_pseudoimplicit_stage:
                                 if not LG.guide_mode.startswith("flow") or (LG.lgw[step_sched] == 0 and LG.lgw[step+1] == 0   and   LG.lgw_inv[step_sched] == 0 and LG.lgw_inv[step+1] == 0):
-                                    x_row_tmp = NS.swap_noise_substep(x_0, x_[row+RK.row_offset], mask=sde_mask, guide=LG.y0)
+                                    x_row_tmp = NS.swap_noise_substep(x_0, x_[row+RK.row_offset], guide=LG.y0)
                                     
                                     if LG.ADAIN_NOISE_MODE == "smart": #_smartnoise_implicit"):
                                         data_next = denoised + NS.h_new * RK.zum(row+RK.row_offset+RK.multistep_stages, data_, data_prev_) 
@@ -1904,7 +1904,7 @@ def sample_rk_beta(
                             #    x_row_tmp = x_[row+RK.row_offset].clone()
                                 
                             #x_[row+RK.row_offset] = NS.swap_noise_substep(x_0, x_[row+RK.row_offset], mask=sde_mask, guide=LG.y0)
-                            x_row_tmp = NS.swap_noise_substep(x_0, x_[row+RK.row_offset], mask=sde_mask, guide=LG.y0)
+                            x_row_tmp = NS.swap_noise_substep(x_0, x_[row+RK.row_offset], guide=LG.y0)
                             
                             #if EO("eps_adain_smartnoise_substep"):
                             if LG.ADAIN_NOISE_MODE == "smart":
@@ -2051,7 +2051,7 @@ def sample_rk_beta(
                 #    x = x_next + sigma * eta * (noise_sync_new - noise_bongflow)
                 #    noise_bongflow += eta * (noise_sync_new - noise_bongflow)
             elif not LG.guide_mode.startswith("flow") or (LG.lgw[step_sched] == 0 and LG.lgw[step+1] == 0   and   LG.lgw_inv[step_sched] == 0 and LG.lgw_inv[step+1] == 0):
-                x = NS.swap_noise_step(x_0, x_next, mask=sde_mask)
+                x = NS.swap_noise_step(x_0, x_next)
                 
                 #if EO("eps_adain_smartnoise"):
                 if LG.ADAIN_NOISE_MODE == "smart":
