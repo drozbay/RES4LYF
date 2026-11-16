@@ -1376,10 +1376,14 @@ def get_rk_methods_beta(rk_type       : str,
         stages_before_flow_rule = stages
         if flow_multistep:
             stages = min(stages, flow_answers_usable)
+        if flow_multistep and flow_step_is_measurable:
+            long_step_length, long_step_limit = h_flow, 1.2
+        else:
+            long_step_length, long_step_limit = h_no_eta, 1.0
         if final_step:
             sampler_change_reason = "final"
             rk_type = multistep_final_sampler if multistep_final_sampler else "ddim"
-        elif h_no_eta >= 1.0:
+        elif long_step_length >= long_step_limit:
             sampler_change_reason = "fallback"
             rk_type = substep_names[requested_stages] if multistep_classic else "ddim"
             rk_type = multistep_fallback_sampler if multistep_fallback_sampler else rk_type
@@ -3127,7 +3131,7 @@ def get_rk_methods_beta(rk_type       : str,
     )
     if rk_type != primary_rk_type and not is_normal_multistep:
         if sampler_change_reason == "fallback":
-            h_val = h_no_eta.item() if isinstance(h_no_eta, torch.Tensor) else h_no_eta
+            h_val = long_step_length.item() if isinstance(long_step_length, torch.Tensor) else long_step_length
             reason_str = f" (fallback, h={h_val:.4f})"
         elif sampler_change_reason == "warmup":
             reason_str = " (multistep warmup)"
