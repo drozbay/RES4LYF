@@ -1166,7 +1166,7 @@ def sample_rk_beta(
                                                             eps_[ms] = sync_mask * eps_x_[ms]  +  (1-sync_mask) * eps_x2y_[ms]  +  weight_mask * (-eps_x2y_[ms] + (noise_bongflow-y0_bongflow))
 
                                             
-                                        if BONGMATH and step < sigmas.shape[0]-1 and not EO("disable_implicit_prebong"):
+                                        if BONGMATH and not EO("disable_implicit_prebong"):
                                             BONGMATH_Y = SYNC_GUIDE_ACTIVE
                                             
                                             x_0, x_, eps_ = RK.bong_iter(x_0, x_, eps_, eps_prev_, data_, sigma, NS.s_, row, RK.row_offset, NS.h, step, step_sched,
@@ -1897,7 +1897,7 @@ def sample_rk_beta(
                         #yt_ = RK.update_substep(yt_0, yt_, eps_y_, eps_prev_y_, row, RK.row_offset, NS.h_new, NS.h_new_orig, lying_eps_row_factor=lying_eps_row_factor)   #modifies eps_[row] if lying_eps_row_factor != 1.0
                         yt_ = RK.update_substep(yt_0, yt_, eps_yt_, eps_prev_y_, row, RK.row_offset, NS.h_stage, NS.h_stage_orig, lying_eps_row_factor=lying_eps_row_factor, sigma=sigma)   #modifies eps_[row] if lying_eps_row_factor != 1.0
                     
-                    if not RK.IMPLICIT and NS.noise_mode_sde_substep != "hard_sq":
+                    if not RK.IMPLICIT:
 
                         if not LG.guide_mode.startswith("flow") or (LG.lgw[step_sched] == 0 and LG.lgw[step+1] == 0   and   LG.lgw_inv[step_sched] == 0 and LG.lgw_inv[step+1] == 0):
                             #if LG.guide_mode.startswith("sync") and (LG.lgw[step_sched] != 0.0 or LG.lgw_inv[step_sched] != 0.0):
@@ -1936,9 +1936,6 @@ def sample_rk_beta(
                                 noise_bongflow = noise_bongflow_new
                             
                             x_[row+RK.row_offset] = x_row_tmp
-                            
-                        elif LG.guide_mode.startswith("flow"):
-                            pass
 
                     if not LG.guide_mode.startswith("lure"):
                         x_[row+RK.row_offset] = LG.process_guides_data_substep(x_[row+RK.row_offset], data_[row], step_sched, NS.s_[row])

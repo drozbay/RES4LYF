@@ -1246,7 +1246,7 @@ class LatentGuide:
                 RESplain(f"self_refine_pseudoimplicit step {step}{iter_info}, row {row}: APPLIED - certain_coverage={coverage:.2%}")
 
             # Apply bongmath if enabled
-            if RK.IMPLICIT and BONGMATH and step < sigmas.shape[0]-1 and not self.EO("disable_pseudobongmath"):
+            if RK.IMPLICIT and BONGMATH and not self.EO("disable_pseudobongmath"):
                 x_[row] = NS.sigma_from_to(x_0, x_row_pseudoimplicit, sigma, sub_sigma_pseudoimplicit, NS.s_[row])
                 x_0, x_, eps_ = RK.bong_iter(x_0, x_, eps_, eps_prev_, data_, sigma, NS.s_, row, RK.row_offset, NS.h, step, step_sched)
 
@@ -1291,7 +1291,7 @@ class LatentGuide:
 
 
             if row > 0:
-                if BONGMATH and step < sigmas.shape[0]-1 and not self.EO("disable_pseudoimplicit_bongmath"):
+                if BONGMATH and not self.EO("disable_pseudoimplicit_bongmath"):
                     x_0, x_, eps_ = RK.bong_iter(x_0,
                                                 x_,
                                                 eps_,
@@ -1391,7 +1391,7 @@ class LatentGuide:
                 x_row_pseudoimplicit_with_substep_noise = x_row_tmp
 
 
-        if RK.IMPLICIT and BONGMATH and step < sigmas.shape[0]-1 and not self.EO("disable_pseudobongmath"):
+        if RK.IMPLICIT and BONGMATH and not self.EO("disable_pseudobongmath"):
             x_[row] = NS.sigma_from_to(x_0, x_row_pseudoimplicit, sigma, sub_sigma_pseudoimplicit, NS.s_[row])
 
             x_0, x_, eps_ = RK.bong_iter(x_0,
@@ -1485,7 +1485,7 @@ class LatentGuide:
 
 
                     if r > 0:
-                        if BONGMATH and step < sigmas.shape[0]-1 and not self.EO("disable_fully_pseudoimplicit_bongmath"):
+                        if BONGMATH and not self.EO("disable_fully_pseudoimplicit_bongmath"):
                             x_0, x_, eps_ = RK.bong_iter(x_0,
                                                         x_,
                                                         eps_,
