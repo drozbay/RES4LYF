@@ -1185,7 +1185,11 @@ def sample_rk_beta(
 
                         lying_eps_row_factor = 1.0
                         # MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL MODEL CALL
-                        if RK.IMPLICIT   and   row == 0   and   (EO("implicit_lazy_recycle_first_model_call_at_start")   or   EO("radaucycle")  or RK.C[0] == 0.0):
+                        # a first stage at the step start repeats the step-start model call when its row of A is zero, or on the first pass when the row sums to zero
+                        first_row_is_zero                  = not RK.A[0].any()
+                        first_row_sums_to_zero             = RK.A[0].sum().abs() < 1e-12
+                        first_stage_repeats_the_step_start = RK.C[0] == 0.0   and   (first_row_is_zero   or   (full_iter == 0 and first_row_sums_to_zero))
+                        if RK.IMPLICIT   and   row == 0   and   (EO("implicit_lazy_recycle_first_model_call_at_start")   or   EO("radaucycle")  or first_stage_repeats_the_step_start):
                             pass
                         else: 
                             if s_tmp == 0:
