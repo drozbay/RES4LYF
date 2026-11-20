@@ -2636,6 +2636,8 @@ def get_rk_methods_beta(rk_type       : str,
             a, b = gen_first_col_exp(a,b,ci,φ)
 
         case "dpmpp_3s":
+            if multistep_stages == 0:
+                c2, c3 = 1/3, 2/3
             c2 = float(get_extra_options_kv("c2", str(c2), extra_options))
             c3 = float(get_extra_options_kv("c3", str(c3), extra_options))
             
