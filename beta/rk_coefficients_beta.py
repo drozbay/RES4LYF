@@ -50,7 +50,7 @@ RK_SAMPLER_NAMES_BETA_FOLDERS = ["none",
                     "multistep/dpmpp_2m",
                     "multistep/dpmpp_3m",
 
-                    "multistep/abnorsett_2m",
+                    #"multistep/abnorsett_2m",  # the same two point formula as res_2m, identical result
                     "multistep/abnorsett_3m",
                     "multistep/abnorsett_4m",
 
@@ -58,12 +58,12 @@ RK_SAMPLER_NAMES_BETA_FOLDERS = ["none",
                     "multistep/deis_3m", 
                     "multistep/deis_4m",
                     
-                    "exponential/res_2s_rkmk2e", 
+                    #"exponential/res_2s_rkmk2e",  # the etdrk2_2s tableau, identical result
                     "exponential/res_2s", 
-                    "exponential/res_2s_stable", 
+                    #"exponential/res_2s_stable",  # res_2s with c2 fixed at 1.0, which is the etdrk2_2s tableau, identical result
                     "exponential/res_3s",
                     "exponential/res_3s_non-monotonic",
-                    "exponential/res_3s_alt",
+                    #"exponential/res_3s_alt",  # the dpmpp_3s tableau with c3 fixed at 2/3, identical result
                     "exponential/res_3s_cox_matthews",
                     "exponential/res_3s_lie",
                     "exponential/res_3s_sunstar",
