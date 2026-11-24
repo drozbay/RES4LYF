@@ -283,7 +283,7 @@ class StyleWCT:
             whiten = self.whiten(f_c_centered)
 
             f_c_whitened = f_c_centered @ whiten.T
-            f_cs         = f_c_whitened @ self.y0_color.T + self.mu_s
+            f_cs         = f_c_whitened @ self.y0_color.T.to(f_c_whitened) + self.mu_s.to(f_c_whitened)
             
             denoised_embed[wct_i] = f_cs
             

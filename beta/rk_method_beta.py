@@ -552,7 +552,7 @@ class RK_Method_Beta:
                             step       : int,
                             ) -> Tuple[Tensor, Tensor]:
         
-        if denoised_[3].sum() == 0:
+        if denoised_[2].sum() == 0:
             return None, None
         
         sigma       = sigmas[step]
@@ -609,8 +609,8 @@ class RK_Method_Beta:
                 if step_sched < swap['step'] and swap['threshold'] > 0:
                     threshold = swap['threshold']
                     if x_0 is not None and step > 2 and sigmas[step+1] > 0 and self.rk_type != swap['type']:
-                        x_res_2m, denoised_res_2m = self.calculate_res_2m_step(x_0, data_prev_, NS.sigma_down, sigmas, step)
-                        x_res_3m, denoised_res_3m = self.calculate_res_3m_step(x_0, data_prev_, NS.sigma_down, sigmas, step)
+                        x_res_2m, denoised_res_2m = self.calculate_res_2m_step(x_0, data_prev_[1:], NS.sigma_down, sigmas, step-1)
+                        x_res_3m, denoised_res_3m = self.calculate_res_3m_step(x_0, data_prev_[1:], NS.sigma_down, sigmas, step-1)
                         if denoised_res_2m is not None:
                             if swap['print']:
                                 RESplain("res_3m - res_2m:", torch.norm(denoised_res_3m - denoised_res_2m).item())

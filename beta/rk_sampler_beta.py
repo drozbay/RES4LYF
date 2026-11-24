@@ -795,7 +795,7 @@ def sample_rk_beta(
                 else:
                     sigma_divisor = 1.0
                 
-                if RK.multistep_stages > 0:                                              # hardcoded s_[1] for multistep samplers, which are never multistage
+                if RK.multistep_stages > 0 and noise_scaling_type != "sampler":          # hardcoded s_[1] for multistep samplers, which are never multistage
                     lying_su, lying_sigma, lying_sd, lying_alpha_ratio = NS.get_sde_step(NS.s_[1]/sigma_divisor, NS.s_[0]/sigma_divisor, noise_scaling_eta, noise_scaling_mode, VP_OVERRIDE=VP_OVERRIDE)
                     
                 else:
@@ -1822,7 +1822,9 @@ def sample_rk_beta(
                                     lying_s_[row+1] = sub_lying_sd
                                 substep_noise_scaling_ratio = NS.s_[row+1]/lying_s_[row+1]
                                 if RK.multistep_stages > 0:
-                                    substep_noise_scaling_ratio = sigma_next/lying_sd                   #fails with resample?
+                                    if noise_scaling_type == "sampler_substep":
+                                        lying_sd = sub_lying_sd
+                                    substep_noise_scaling_ratio = NS.s_[row+RK.row_offset+RK.multistep_stages]/lying_sd                   #fails with resample?
                                 
                                 lying_eps_row_factor = (1 - noise_scaling_weight*(substep_noise_scaling_ratio-1))
 
