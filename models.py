@@ -707,15 +707,6 @@ class ReHiDreamPatcherAdvanced:
         m.add_object_patch("diffusion_model.Retrojector",      Retrojector(dm.x_embedder.proj, pinv_dtype=style_dtype, dtype=style_dtype))
         m.add_object_patch("diffusion_model.threshold_inv",    False)
 
-        # final_layer needs both a class swap AND a bfloat16 conversion of its
-        # linear weight/bias. Patching the whole nn.Parameter (not .data) lets
-        # unpatch_model restore the original dtype cleanly.
-        fl_weight = dm.final_layer.linear.weight
-        fl_bias   = dm.final_layer.linear.bias
-        new_weight = torch.nn.Parameter(fl_weight.data.to(torch.bfloat16).clone(), requires_grad=fl_weight.requires_grad)
-        new_bias   = torch.nn.Parameter(fl_bias.data.to(torch.bfloat16).clone(),   requires_grad=fl_bias.requires_grad)
-        m.add_object_patch("diffusion_model.final_layer.linear.weight", new_weight)
-        m.add_object_patch("diffusion_model.final_layer.linear.bias",   new_bias)
         m.add_object_patch("diffusion_model.final_layer.__class__",     HDLastLayer)
 
         def patch_ff_i(base, ff_i):
