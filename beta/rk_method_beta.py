@@ -1094,6 +1094,14 @@ class RK_Method_Exponential(RK_Method_Beta):
     
     def get_epsilon_anchored(self, x_0:Tensor, denoised:Tensor, sigma:Tensor) -> Tensor:
         return denoised - x_0
+
+
+
+    def get_denoised_from_epsilon(self, x_0:Tensor, x:Tensor, eps:Tensor, sigma:Tensor, sub_sigma:Tensor) -> Tensor:
+        anchor = self.anchor_weight(sub_sigma)
+        unmoored_part = sigma * (1 - anchor) / sub_sigma
+        denoised = (eps + unmoored_part * x + anchor * x_0) / (unmoored_part + anchor)
+        return denoised
     
     
     
@@ -1219,6 +1227,13 @@ class RK_Method_Linear(RK_Method_Beta):
     
     def get_epsilon_anchored(self, x_0:Tensor, denoised:Tensor, sigma:Tensor) -> Tensor:
         return (x_0 - denoised) / sigma
+
+
+
+    def get_denoised_from_epsilon(self, x_0:Tensor, x:Tensor, eps:Tensor, sigma:Tensor, sub_sigma:Tensor) -> Tensor:
+        anchor = self.anchor_weight(sub_sigma)
+        denoised = ((1 - anchor) * x / sub_sigma + anchor * x_0 / sigma - eps) / ((1 - anchor) / sub_sigma + anchor / sigma)
+        return denoised
     
     
     

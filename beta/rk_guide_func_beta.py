@@ -1825,6 +1825,7 @@ class LatentGuide:
                                 epsilon_scale :  float,
                                 RK,
                                 full_iter     :  int = 0,
+                                store_guided_denoised : bool = False,
                                 ):
 
         if not self.HAS_LATENT_GUIDE and not self.HAS_LATENT_GUIDE_INV:
@@ -1977,6 +1978,8 @@ class LatentGuide:
 
             return eps_, x_
 
+        guide_edited_eps_row = False
+
         # Local references for the row tensors we'll modify
         eps_row = eps_[row]
         data_row = data_[row]
@@ -2028,6 +2031,7 @@ class LatentGuide:
             #elif (self.UNSAMPLE or self.guide_mode in {"epsilon", "epsilon_cw", "epsilon_projection", "epsilon_projection_cw"}) and (self.lgw[step] > 0 or self.lgw_inv[step] > 0):
         elif self.guide_mode in {"epsilon", "epsilon_cw", "epsilon_projection", "epsilon_projection_cw"} and (self.lgw[step_sched] > 0 or self.lgw_inv[step_sched] > 0):
             if sigma_down < sigma   or   s_[row] < RK.sigma_max:
+                guide_edited_eps_row  = True
 
                 eps_substep_guide     = torch.zeros_like(x_0)
                 eps_substep_guide_inv = torch.zeros_like(x_0)
@@ -2126,6 +2130,8 @@ class LatentGuide:
 
         # Write results back to tensors
         eps_[row] = eps_row
+        if store_guided_denoised and guide_edited_eps_row:
+            data_[row] = RK.get_denoised_from_epsilon(x_0, x_row, eps_[row], sigma, s_[row])
         if self.guide_mode in {"data_old", "data_old_projection"}:
             x_[row+1] = x_row1
         if self.guide_mode == "data_old_projection":
