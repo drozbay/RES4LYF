@@ -1317,6 +1317,11 @@ class ClownSamplerAdvanced_Beta(io.ComfyNode):
     
             sampler_name, implicit_sampler_name = process_sampler_name(sampler_name)
 
+            implicit_type          = options_mgr.get('implicit_type'         , implicit_type)
+            implicit_type_substeps = options_mgr.get('implicit_type_substeps', implicit_type_substeps)
+            implicit_steps         = options_mgr.get('implicit_steps'        , implicit_steps)
+            implicit_substeps      = options_mgr.get('implicit_substeps'     , implicit_substeps)
+
             implicit_steps_diag = implicit_substeps
             implicit_steps_full = implicit_steps
 
@@ -1325,9 +1330,15 @@ class ClownSamplerAdvanced_Beta(io.ComfyNode):
                 noise_mode_sde = "hard"
 
             noise_type_sde    = options_mgr.get('noise_type_sde'   , noise_type_sde)
+            noise_type_sde_substep = options_mgr.get('noise_type_sde_substep', noise_type_sde_substep)
             noise_mode_sde    = options_mgr.get('noise_mode_sde'   , noise_mode_sde)
+            noise_mode_sde_substep = options_mgr.get('noise_mode_sde_substep', noise_mode_sde_substep)
             eta               = options_mgr.get('eta'              , eta)
             eta_substep       = options_mgr.get('eta_substep'      , eta_substep)
+            overshoot_mode         = options_mgr.get('overshoot_mode'        , overshoot_mode)
+            overshoot_mode_substep = options_mgr.get('overshoot_mode_substep', overshoot_mode_substep)
+            overshoot              = options_mgr.get('overshoot'             , overshoot)
+            overshoot_substep      = options_mgr.get('overshoot_substep'     , overshoot_substep)
             
             
             
@@ -1381,6 +1392,7 @@ class ClownSamplerAdvanced_Beta(io.ComfyNode):
 
             rescale_floor = EO("rescale_floor")
 
+            automation        = options_mgr.get('automation'       , automation)
             if automation is not None:
                 etas              = automation['etas']              if 'etas'              in automation else None
                 etas_substep      = automation['etas_substep']      if 'etas_substep'      in automation else None
