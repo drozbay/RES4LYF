@@ -2178,13 +2178,14 @@ class LatentGuide:
                 ratio     = 1.
                 ratio_inv = 1.
                     
-            if self.EO("slerp_epsilon_guide"):
-                if eps_substep_guide[b][c].sum() != 0:
-                    eps_[row][b][c] = slerp_tensor(ratio * lgw_mask[b][0], eps_[row][b][c], eps_substep_guide[b][c])
-                if eps_substep_guide_inv[b][c].sum() != 0:
-                    eps_[row][b][c] = slerp_tensor(ratio_inv * lgw_mask_inv[b][0], eps_[row][b][c], eps_substep_guide_inv[b][c])
-            else:
-                eps_[row][b][c]            = eps_[row][b][c]   +   ratio * lgw_mask[b][0] * (eps_substep_guide[b][c] - eps_[row][b][c])   +   ratio_inv * lgw_mask_inv[b][0] * (eps_substep_guide_inv[b][c] - eps_[row][b][c])
+            if self.EO("classic_channelwise_guide"):
+                if self.EO("slerp_epsilon_guide"):
+                    if eps_substep_guide[b][c].sum() != 0:
+                        eps_[row][b][c] = slerp_tensor(ratio * lgw_mask[b][0], eps_[row][b][c], eps_substep_guide[b][c])
+                    if eps_substep_guide_inv[b][c].sum() != 0:
+                        eps_[row][b][c] = slerp_tensor(ratio_inv * lgw_mask_inv[b][0], eps_[row][b][c], eps_substep_guide_inv[b][c])
+                else:
+                    eps_[row][b][c]            = eps_[row][b][c]   +   ratio * lgw_mask[b][0] * (eps_substep_guide[b][c] - eps_[row][b][c])   +   ratio_inv * lgw_mask_inv[b][0] * (eps_substep_guide_inv[b][c] - eps_[row][b][c])
             
             if use_projection:
                 if self.EO("slerp_epsilon_guide"):
