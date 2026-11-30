@@ -10,7 +10,7 @@ import copy
 from comfy.model_sampling import EPS
 import comfy
 
-from ..res4lyf              import RESplain
+from ..res4lyf              import RESplain, remember_lines_printed_once_while_running
 from ..helper               import ExtraOptions, FrameWeightsManager, clamp_dtype
 from ..latents              import lagrange_interpolation, get_collinear, get_orthogonal, get_cosine_similarity, get_pearson_similarity, \
                                    get_slerp_weight_for_cossim, get_slerp_ratio, slerp_tensor, get_edge_mask, normalize_zscore, \
@@ -141,6 +141,7 @@ def build_start_latent(model, sigmas, image_initial, noise_initial, work_dtype, 
     return model_sampling.noise_scaling(sigmas[0], noise, latent, max_denoise)
 
 
+@remember_lines_printed_once_while_running
 @torch.no_grad()
 def sample_rk_beta(
         model,

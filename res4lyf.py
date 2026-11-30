@@ -8,6 +8,8 @@ import inspect
 import aiohttp
 import math
 import logging
+import contextvars
+import functools
 import comfy.model_sampling
 import comfy.samplers
 from aiohttp import web
@@ -204,7 +206,19 @@ def init_logging():
 def is_debug_logging_enabled():
     return logger.isEnabledFor(logging.DEBUG)
 
-def RESplain(*args, level='info', debug=None):
+lines_printed_once = contextvars.ContextVar("lines_printed_once", default=None)
+
+def remember_lines_printed_once_while_running(function):
+    @functools.wraps(function)
+    def function_with_its_own_memory_of_printed_lines(*args, **kwargs):
+        token = lines_printed_once.set(set())
+        try:
+            return function(*args, **kwargs)
+        finally:
+            lines_printed_once.reset(token)
+    return function_with_its_own_memory_of_printed_lines
+
+def RESplain(*args, level='info', debug=None, once=False):
     # Don't use debug parameter in the future, it is just there for backward compatibility. Use level='debug' instead.
     if debug is not None:
         if isinstance(debug, bool):
@@ -229,6 +243,11 @@ def RESplain(*args, level='info', debug=None):
 
     if logger.isEnabledFor(log_level):
         message = " ".join(map(str, args))
+        lines_already_printed = lines_printed_once.get()
+        if once and lines_already_printed is not None:
+            if message in lines_already_printed:
+                return
+            lines_already_printed.add(message)
         logger.log(log_level, message)
 
 def get_ext_dir(subpath=None, mkdir=False):

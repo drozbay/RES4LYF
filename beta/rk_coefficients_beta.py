@@ -2945,8 +2945,8 @@ def get_rk_methods_beta(rk_type       : str,
                     
             for i in selected_permutations:
                 theta_value, permutation = selected_permutations[i]
-                print(f"i={i}")
-                print(f"  Selected Theta: {theta_value:.6f}, Permutation: {permutation}")
+                #print(f"i={i}")
+                #print(f"  Selected Theta: {theta_value:.6f}, Permutation: {permutation}")
             
             
             gen_first_col_exp(a, b, ci, φ)

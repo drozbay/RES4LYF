@@ -99,7 +99,6 @@ class RK_NoiseSampler:
         self.h_fn                   = RK.h_fn
 
         self.row_offset             = 1 if not RK.IMPLICIT else 0
-        self.bongmath_note_shown    = False
         
         self.step                   = step
         
@@ -308,7 +307,7 @@ class RK_NoiseSampler:
         VARIANCE_PRESERVING = VP_OVERRIDE if VP_OVERRIDE is not None else self.VARIANCE_PRESERVING
 
         if sigma_down is None and sigma_up is not None and sigma_up >= sigma_next:
-            RESplain("Maximum VPSDE noise level exceeded: falling back to hard noise mode.", debug=True)
+            RESplain(f"Maximum SDE noise level reached at eta {float(eta):g}: the amount of SDE noise is capped.", level='debug', once=True)
             if eta >= 1:
                 sigma_up = sigma_next * 0.9999 #avoid sqrt(neg_num) later 
             else:
@@ -686,9 +685,7 @@ class RK_NoiseSampler:
         # # check if bongmath has already spread this step's substep noise so we can prevent it from compounding during substep sde noise injection
         if self.substep_noise is None or self.RK.bong_iter_count == self.bong_iter_count_when_noise_drawn:
             return False
-        if not self.bongmath_note_shown:
-            self.bongmath_note_shown = True
-            RESplain(f"{self.RK.rk_type} shares one substep SDE noise per step: with bongmath on it is added at the first substep only and bongmath carries it to the rest.", level='debug')
+        RESplain(f"{self.RK.rk_type} shares one substep SDE noise per step: with bongmath on it is added at the first substep only and bongmath carries it to the rest.", level='debug', once=True)
         return True
 
     def swap_noise_substep(self, x_0:Tensor, x_next:Tensor, brownian_sigma:Optional[Tensor]=None, brownian_sigma_next:Optional[Tensor]=None, guide:Optional[Tensor]=None) -> Tensor:

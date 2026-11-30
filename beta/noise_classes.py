@@ -387,7 +387,7 @@ class GaussianBackwardsNoiseGenerator(NoiseGenerator):
 
     def generate(self, *, mean=None, std=None, **kwargs):
         self.update(mean=mean, std=std)
-        RESplain("GaussianBackwards last seed:", self.generator.initial_seed())
+        RESplain("GaussianBackwards last seed:", self.generator.initial_seed(), level='debug')
         self.generator.manual_seed(self.generator.initial_seed() - 1)
         noise = torch.randn(self.size, dtype=self.dtype, layout=self.layout, device=self.device, generator=self.generator)
 

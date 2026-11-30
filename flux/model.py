@@ -114,9 +114,7 @@ class ReFlux(Flux):
         vec = self.time_in(timestep_embedding(timesteps, 256).to(img.dtype)) # 1 -> 1,3072
         
         if self.params.guidance_embed:
-            if guidance is None:
-                print("Guidance strength is none, not using distilled guidance.")
-            else:
+            if guidance is not None:
                 vec = vec + self.guidance_in(timestep_embedding(guidance, 256).to(img.dtype))
 
         vec = vec + self.vector_in(y)  #y.shape=1,768  y==all 0s
@@ -454,9 +452,7 @@ class ReFlux(Flux):
 
                 clip = self.time_in(timestep_embedding(t, 256).to(x.dtype)) # 1 -> 1,3072
                 if self.params.guidance_embed:
-                    if guidance is None:
-                        print("Guidance strength is none, not using distilled guidance.")
-                    else:
+                    if guidance is not None:
                         clip = clip + self.guidance_in(timestep_embedding(guidance, 256).to(x.dtype))
                 clip = clip + self.vector_in(y[:,:self.params.vec_in_dim])  #y.shape=1,768  y==all 0s
                 clip = clip.to(x)
