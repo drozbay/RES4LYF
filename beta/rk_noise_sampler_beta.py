@@ -307,19 +307,19 @@ class RK_NoiseSampler:
     def get_sde_coeff(self, sigma_next:Tensor, sigma_down:Tensor=None, sigma_up:Tensor=None, eta:float=0.0, VP_OVERRIDE=None) -> Tuple[Tensor,Tensor,Tensor]:
         VARIANCE_PRESERVING = VP_OVERRIDE if VP_OVERRIDE is not None else self.VARIANCE_PRESERVING
 
+        if sigma_down is None and sigma_up is not None and sigma_up >= sigma_next:
+            RESplain("Maximum VPSDE noise level exceeded: falling back to hard noise mode.", debug=True)
+            if eta >= 1:
+                sigma_up = sigma_next * 0.9999 #avoid sqrt(neg_num) later 
+            else:
+                sigma_up = sigma_next * eta 
+
         if VARIANCE_PRESERVING:
             if sigma_down is not None:
                 alpha_ratio = (1 - sigma_next) / (1 - sigma_down)
                 sigma_up = (sigma_next ** 2 - sigma_down ** 2 * alpha_ratio ** 2) ** 0.5 
                 
             elif sigma_up is not None:
-                if sigma_up >= sigma_next:
-                    RESplain("Maximum VPSDE noise level exceeded: falling back to hard noise mode.", debug=True)
-                    if eta >= 1:
-                        sigma_up = sigma_next * 0.9999 #avoid sqrt(neg_num) later 
-                    else:
-                        sigma_up = sigma_next * eta 
-                    
                 if VP_OVERRIDE is not None:
                     sigma_signal   =              1 - sigma_next
                 else:
