@@ -58,7 +58,8 @@ def get_collinear_flat(x, y):
     y_flat = y.reshape(y.size(0), -1).clone()
     x_flat = x.reshape(x.size(0), -1).clone()
 
-    y_flat /= y_flat.norm(dim=-1, keepdim=True)
+    y_length = y_flat.norm(dim=-1, keepdim=True)
+    y_flat /= torch.where(y_length == 0, 1.0, y_length)
     x_proj_y = torch.sum(x_flat * y_flat, dim=-1, keepdim=True) * y_flat
 
     return x_proj_y
