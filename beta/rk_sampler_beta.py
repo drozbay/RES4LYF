@@ -690,7 +690,10 @@ def sample_rk_beta(
     data_prev_        = torch.zeros(buffer_size, *x.shape, dtype=work_dtype, device=work_device)
     data_prev_sigmas_ = torch.zeros(buffer_size, dtype=default_dtype, device=work_device)
     history_steps     = 0
-    data_prev_stored  = get_safe_state_info_tensor(state_info, 'data_prev_', x) if sampler_mode in {"unsample", "resample"} else None
+    sigma_max_of_the_model   = float(RK.sigma_max)
+    sigma_at_run_start       = float(sigmas[step]) / sigma_scale
+    run_starts_at_pure_noise = math.isclose(sigma_max_of_the_model, sigma_at_run_start, rel_tol=1e-05) or sigma_at_run_start > sigma_max_of_the_model
+    data_prev_stored  = get_safe_state_info_tensor(state_info, 'data_prev_', x) if sampler_mode in {"unsample", "resample"} and not run_starts_at_pure_noise else None
     if data_prev_stored is not None:
         copied_slots = min(len(data_prev_stored), buffer_size)
         data_prev_[:copied_slots]        = data_prev_stored[:copied_slots].to(dtype=work_dtype, device=work_device)

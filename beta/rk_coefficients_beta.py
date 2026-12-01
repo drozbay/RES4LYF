@@ -1349,7 +1349,7 @@ def get_rk_methods_beta(rk_type       : str,
             sampler_change_reason = "fallback"
             rk_type = substep_names[requested_stages] if multistep_classic else "ddim"
             rk_type = multistep_fallback_sampler if multistep_fallback_sampler else rk_type
-        elif flow_multistep and flow_sigma < 1 and stages == 0 and stages_before_flow_rule >= 1:
+        elif flow_multistep and stages == 0 and stages_before_flow_rule >= 1:
             sampler_change_reason = "warmup"
             rk_type = "ddim"
         elif stages == requested_stages:
