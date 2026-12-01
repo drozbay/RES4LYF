@@ -2030,7 +2030,9 @@ class LatentGuide:
 
             #elif (self.UNSAMPLE or self.guide_mode in {"epsilon", "epsilon_cw", "epsilon_projection", "epsilon_projection_cw"}) and (self.lgw[step] > 0 or self.lgw_inv[step] > 0):
         elif self.guide_mode in {"epsilon", "epsilon_cw", "epsilon_projection", "epsilon_projection_cw"} and (self.lgw[step_sched] > 0 or self.lgw_inv[step_sched] > 0):
-            if sigma_down < sigma   or   s_[row] < RK.sigma_max:
+            guide_unsamples_to_noise = self.UNSAMPLE and not self.SAMPLE
+            stage_is_below_sigma_max = s_[row] < RK.sigma_max and not torch.isclose(s_[row], RK.sigma_max.to(s_[row]), rtol=1e-05)
+            if not guide_unsamples_to_noise   or   stage_is_below_sigma_max:
                 guide_edited_eps_row  = True
 
                 eps_substep_guide     = torch.zeros_like(x_0)

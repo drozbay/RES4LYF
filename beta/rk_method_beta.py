@@ -1116,14 +1116,15 @@ class RK_Method_Exponential(RK_Method_Beta):
                             ) -> Tensor:
 
         sigma_cur = epsilon_scale if epsilon_scale is not None else sigma_cur
+        guide_unsamples_to_noise = self.latent_guide.UNSAMPLE and not self.latent_guide.SAMPLE
 
-        if sigma_down > sigma:
+        if guide_unsamples_to_noise:
             eps_unmoored = (sigma_cur/(self.sigma_max - sigma_cur)) * (x   - y)
         else:
             eps_unmoored = y - x 
         
         if self.EO("manually_anchor_unsampler"):
-            if sigma_down > sigma:
+            if guide_unsamples_to_noise:
                 eps_anchored = (sigma    /(self.sigma_max - sigma)) * (x_0 - y)
             else:
                 eps_anchored = y - x_0
@@ -1247,7 +1248,9 @@ class RK_Method_Linear(RK_Method_Beta):
                             epsilon_scale : Optional[Tensor] = None, 
                             ) -> Tensor:
 
-        if sigma_down > sigma:
+        guide_unsamples_to_noise = self.latent_guide.UNSAMPLE and not self.latent_guide.SAMPLE
+
+        if guide_unsamples_to_noise:
             sigma_ratio = self.sigma_max - sigma_cur.clone()
         else:
             sigma_ratio = sigma_cur.clone()
@@ -1256,7 +1259,7 @@ class RK_Method_Linear(RK_Method_Beta):
         if sigma_down is None:
             return (x - y) / sigma_ratio
         else:
-            if sigma_down > sigma:
+            if guide_unsamples_to_noise:
                 return (y - x) / sigma_ratio
             else:
                 return (x - y) / sigma_ratio
