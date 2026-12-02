@@ -152,7 +152,7 @@ class ClownOptions_StepSize_Beta:
             options                = None,
             ): 
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
             
         options['overshoot_mode']         = overshoot_mode
         options['overshoot_mode_substep'] = overshoot_mode_substep
@@ -188,7 +188,7 @@ class ClownOptions_LatentNormalize:
             options = None,
             ):
 
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
 
         # Parse comma-separated values into lists of floats
         factors_0 = [float(v.strip()) for v in latent_idx_0.split(',')]
@@ -288,7 +288,7 @@ class ClownOptions_DetailBoost_Beta:
         noise_scaling_etas    = etas
         
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
         
         default_dtype = torch.float64
         default_device = torch.device('cpu')
@@ -445,7 +445,7 @@ class ClownOptions_FlowGuide:
             options  = None
             ):
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
             
         options['flow_sync_eps'] = sync_eps
 
@@ -476,7 +476,7 @@ class ClownOptions_Momentum_Beta:
             options  = None
             ):
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
             
         options['momentum'] = momentum
 
@@ -513,7 +513,7 @@ class ClownOptions_ImplicitSteps_Beta:
             options                = None
             ):
 
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
 
         options['implicit_type']          = implicit_type
         options['implicit_type_substeps'] = implicit_type_substeps
@@ -559,7 +559,7 @@ class ClownOptions_Cycles_Beta:
             options         = None
             ): 
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
             
         options['rebounds']        = int(cycles * 2)
         options['unsample_eta']    = unsample_eta
@@ -598,7 +598,7 @@ class SharkOptions_StartStep_Beta:
             options       = None
             ): 
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
             
         options['start_at_step'] = start_at_step
 
@@ -632,9 +632,9 @@ class ClownOptions_Tile_Beta:
             options     = None
             ): 
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
         
-        tile_sizes = options.get('tile_sizes', [])
+        tile_sizes = list(options.get('tile_sizes', []))
         tile_sizes.append((tile_height, tile_width))
         options['tile_sizes'] = tile_sizes
 
@@ -665,7 +665,7 @@ class ClownOptions_Tile_Advanced_Beta:
             options    = None
             ): 
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
             
         tiles_height_width = parse_tile_sizes(tile_sizes)
         options['tile_sizes'] = [(tile[-1], tile[-2]) for tile in tiles_height_width]  # swap height and width to be consistent... width, height
@@ -698,7 +698,7 @@ class ClownOptions_ExtraOptions_Beta:
             options       = None
             ):
 
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
         
         if 'extra_options' in options:
             options['extra_options'] += '\n' + extra_options
@@ -739,7 +739,7 @@ class ClownOptions_DenoisedSampling_Beta:
             options       = None
             ):
 
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
         
         if 'extra_options' in options:
             options['extra_options'] += '\n' + extra_options
@@ -830,7 +830,7 @@ class SharkOptions_GuideCond_Beta:
             options  = None,
             ):
                 
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
 
         flow_cond = {
             "yt_positive" : positive,
@@ -874,7 +874,7 @@ class SharkOptions_GuideConds_Beta:
             options  = None,
             ):
                 
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
 
         flow_cond = {
             "yt_positive"     : positive_masked,
@@ -921,7 +921,7 @@ class SharkOptions_Beta:
             options         = None
             ): 
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
             
         options['noise_type_init']  = noise_type_init
         options['noise_init_stdev'] = s_noise_init
@@ -957,7 +957,7 @@ class SharkOptions_UltraCascade_Latent_Beta:
             options       = None,
             ): 
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
             
         options['ultracascade_latent_width']  = width
         options['ultracascade_latent_height'] = height
@@ -999,10 +999,9 @@ class ClownOptions_SwapSampler_Beta:
         
         sampler_name = sampler_name if implicit_sampler_name == "use_explicit" else implicit_sampler_name
                 
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
 
-        if 'rk_swaps' not in options:
-            options['rk_swaps'] = []
+        options['rk_swaps'] = list(options.get('rk_swaps', []))
         options['rk_swaps'].append({
             'type':      sampler_name,
             'step':      swap_at_step,
