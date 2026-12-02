@@ -88,7 +88,7 @@ class ClownOptions_SDE_Beta:
             options                = None,
             ): 
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
         
         if noise_mode_sde == "none":
             noise_mode_sde = "hard"
@@ -114,8 +114,10 @@ class ClownOptions_SDE_Beta:
         options['eta_substep']            = eta_substep
         options['noise_seed_sde']         = seed
         
-        options['etas']                   = etas
-        options['etas_substep']           = etas_substep
+        if etas is not None:
+            options['etas']               = etas
+        if etas_substep is not None:
+            options['etas_substep']       = etas_substep
 
         return (options,)
 
@@ -401,7 +403,7 @@ class ClownOptions_SigmaScaling_Beta:
             options                         = None
             ):
         
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
 
         options['noise_anchor']           = noise_anchor_sde
         options['s_noise']                = s_noise
@@ -411,8 +413,10 @@ class ClownOptions_SigmaScaling_Beta:
         options['d_noise_inv']            = lying_inv
         options['d_noise_inv_start_step'] = lying_inv_start_step
 
-        options['s_noises']                = s_noises
-        options['s_noises_substep']        = s_noises_substep
+        if s_noises is not None:
+            options['s_noises']            = s_noises
+        if s_noises_substep is not None:
+            options['s_noises_substep']    = s_noises_substep
 
         return (options,)
 
@@ -776,7 +780,7 @@ class ClownOptions_Automation_Beta:
             options          = None
             ):
                 
-        options = options if options is not None else {}
+        options = options.copy() if options is not None else {}
             
         options_mgr = OptionsManager(options)
 
@@ -794,7 +798,8 @@ class ClownOptions_Automation_Beta:
             "frame_weights_mgr" : frame_weights_mgr,
         }
         
-        options["automation"] = automation
+        connected = {key: value for key, value in automation.items() if value is not None}
+        options["automation"] = {**options.get("automation", {}), **connected}
 
         return (options, )
 
