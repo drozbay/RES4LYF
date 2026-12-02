@@ -2050,7 +2050,7 @@ class ClownSampler_Beta(io.ComfyNode):
                 io.Float.Input("eta", default=0.5, min=-100.0, max=100.0, step=0.01, round=False,
                                tooltip="Calculated noise amount to be added, then removed, after each step."),
                 io.Combo.Input("sampler_name", options=get_sampler_name_list(), default=get_default_sampler_name()),
-                io.Int.Input("seed", default=-1, min=-1, max=0xffffffffffffffff),
+                io.Int.Input("seed", default=-1, min=-1, max=0xffffffffffffffff, control_after_generate=io.ControlAfterGenerate.fixed),
                 io.Boolean.Input("bongmath", default=True),
                 io.Custom("GUIDES").Input("guides", optional=True),
                 io.Autogrow.Input(
