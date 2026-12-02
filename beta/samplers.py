@@ -876,6 +876,8 @@ class SharkSampler:
                             sampler.extra_options['rk_type']  = unsampler_name
                         if unsample_steps_to_run > -1:
                             sampler.extra_options['steps_to_run'] = unsample_steps_to_run
+                        else:
+                            sampler.extra_options['steps_to_run'] = sampler.extra_options['rebound_handoff']['steps_run']
                     else:
                         if has_cfgs:
                             guider.cfgs = cfgs_cached

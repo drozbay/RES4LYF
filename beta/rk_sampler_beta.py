@@ -342,6 +342,8 @@ def sample_rk_beta(
             if state_info['sampler_mode'] == "unsample"              and sampler_mode == "resample" and sigmas[2] > sigmas[1]:
                 sigmas = torch.flip(state_info['sigmas'], dims=[0])
                 start_step = (len(sigmas)-1) - state_info['end_step'] #-1)
+        elif state_info['completed'] == True and state_info['sampler_mode'] in {"standard","resample"} and sampler_mode == "unsample" and sigmas[2] < sigmas[1]:
+            sigmas = torch.flip(state_info['sigmas'], dims=[0])
         elif state_info['sampler_mode'] == "unsample" and sampler_mode == "resample":
             start_step = 0
         
@@ -2334,6 +2336,7 @@ def sample_rk_beta(
 
     if rebound_handoff is not None:
         rebound_handoff['x'] = x
+        rebound_handoff['steps_run'] = step - start_step
 
     if REPORT_VRAM:
         RESplain(f"report_vram: peak allocated {torch.cuda.max_memory_allocated() / 1024**3:.2f} GB, "
