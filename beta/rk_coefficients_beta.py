@@ -80,7 +80,7 @@ RK_SAMPLER_NAMES_BETA_FOLDERS = ["none",
                     "exponential/res_4s_munthe-kaas",
 
                     "exponential/res_5s",
-                    "exponential/res_5s_hochbruck-ostermann",
+                    #"exponential/res_5s_hochbruck-ostermann",  # the res_5s tableau in its source's notation, identical result
                     "exponential/res_6s",
                     "exponential/res_8s",
 
@@ -2656,15 +2656,16 @@ def get_rk_methods_beta(rk_type       : str,
             c1, c2, c3, c4, c5 = 0, 1/2, 1/2, 1, 1/2
             ci = [c1,c2,c3,c4,c5]
             φ = Phi(h, ci, use_analytic_solution)   
+            ψ = φ.psi
             
-            a3_2 = 4*φ(2,2)
+            a3_2 = 4*ψ(2,2)
             a4_2 = φ(2)
-            a5_2 = (1/4)*φ(2) - φ(3) + 2*φ(2,2) - 4*φ(3,2)
+            a5_2 = (1/4)*φ(2) - φ(3) + 2*ψ(2,2) - 4*ψ(3,2)
             
             a4_3 = φ(2)
             a5_3 = a5_2
             
-            a5_4 = φ(2,2) - a5_2
+            a5_4 = ψ(2,2) - a5_2
             
             b4 =  -φ(2) + 4*φ(3)
             b5 = 4*φ(2) - 8*φ(3)
