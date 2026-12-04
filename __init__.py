@@ -387,7 +387,6 @@ WEB_DIRECTORY = "./web/js"
 flags = {
     "zampler"        : False,
     "beta_samplers"  : False,
-    "legacy_samplers": False,
 }
 
 
@@ -440,31 +439,6 @@ except ImportError:
             raise ImportError("Beta module not found in any path")
     except Exception as e:
         print(f"(RES4LYF) Failed to import beta samplers: {e}")
-
-
-
-try:
-    from .legacy import add_legacy
-    NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS, extra_samplers = add_legacy(NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS, extra_samplers)
-    flags["legacy_samplers"] = True
-    RESplain("Importing legacy samplers.")
-except ImportError:
-    try:
-        import importlib
-        for module_name in ["RES4LYF.legacy", "res4lyf.legacy"]:
-            try:
-                legacy_module = importlib.import_module(module_name)
-                add_legacy = legacy_module.add_legacy
-                NODE_CLASS_MAPPINGS, extra_samplers = add_legacy(NODE_CLASS_MAPPINGS, extra_samplers)
-                flags["legacy_samplers"] = True
-                RESplain(f"Importing legacy samplers via {module_name}.")
-                break
-            except ImportError:
-                continue
-        else:
-            raise ImportError("Legacy module not found in any path")
-    except Exception as e:
-        print(f"(RES4LYF) Failed to import legacy samplers: {e}")
 
 
 add_samplers()
