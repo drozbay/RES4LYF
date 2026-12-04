@@ -202,6 +202,20 @@ RK_SAMPLER_NAMES_BETA_FOLDERS = ["none",
 
 
 
+# delisted because a sampler still on the list gives the identical result; a saved workflow that names one still runs
+RK_SAMPLER_NAMES_DELISTED_AS_DUPLICATES = [
+                    "multistep/abnorsett_2m",
+                    "exponential/res_2s_rkmk2e",
+                    "exponential/res_2s_stable",
+                    "exponential/res_3s_alt",
+                    "exponential/res_4s_krogstad_alt",
+                    "exponential/res_4s_strehmel_weiner_alt",
+                    "exponential/res_5s_hochbruck-ostermann",
+                    "exponential/etdrk4_4s_alt",
+                    "diag_implicit/crouzeix_3s_alt",
+                    "fully_implicit/radau_iia_3s_alt",
+                    ]
+
 RK_SAMPLER_NAMES_BETA_NO_FOLDERS = []
 for orig_sampler_name in RK_SAMPLER_NAMES_BETA_FOLDERS[1:]:
     sampler_name = orig_sampler_name.split("/")[-1] if "/" in orig_sampler_name else orig_sampler_name
@@ -288,6 +302,31 @@ def get_implicit_sampler_name_list(nameOnly = False) -> list:
             full_sampler_name = full_sampler_name[1:]
         implicit_sampler_name_list.append(full_sampler_name)
     return DualFormatList(implicit_sampler_name_list)
+
+def is_delisted_duplicate_sampler_name(sampler_name_in: str) -> bool:
+    name_without_folder = sampler_name_in.split("/")[-1]
+    for delisted_name in RK_SAMPLER_NAMES_DELISTED_AS_DUPLICATES:
+        if delisted_name.split("/")[-1] == name_without_folder:
+            return True
+    return False
+
+def is_implicit_sampler_name(sampler_name_in: str) -> bool:
+    if sampler_name_in in get_implicit_sampler_name_list(nameOnly=True):
+        return True
+    for delisted_name in RK_SAMPLER_NAMES_DELISTED_AS_DUPLICATES:
+        if "implicit" in delisted_name and delisted_name.split("/")[-1] == sampler_name_in:
+            return True
+    return False
+
+def check_sampler_name(sampler_name_in):
+    if sampler_name_in is None:   # the name arrives over a link
+        return True
+    if sampler_name_in in get_sampler_name_list():
+        return True
+    if is_delisted_duplicate_sampler_name(sampler_name_in):
+        RESplain(f"{sampler_name_in} is no longer on the sampler list and runs as saved.")
+        return True
+    return f"'{sampler_name_in}' is not on the sampler list"
 
 def get_default_implicit_sampler_name(nameOnly = False) -> str:
     default_sampler_value = "explicit_diagonal"

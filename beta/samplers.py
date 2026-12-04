@@ -28,7 +28,7 @@ from ..sigmas               import get_sigmas
 from .constants             import MAX_STEPS, IMPLICIT_TYPE_NAMES
 from .noise_classes         import NOISE_GENERATOR_CLASSES_SIMPLE, NOISE_GENERATOR_NAMES_SIMPLE, NOISE_GENERATOR_NAMES
 from .rk_noise_sampler_beta import NOISE_MODE_NAMES
-from .rk_coefficients_beta  import get_default_sampler_name, get_sampler_name_list, process_sampler_name
+from .rk_coefficients_beta  import get_default_sampler_name, get_sampler_name_list, process_sampler_name, check_sampler_name
 
 
 def copy_cond(conditioning):
@@ -1157,6 +1157,10 @@ class SharkChainsampler_Beta(io.ComfyNode):
 
 class ClownSamplerAdvanced_Beta(io.ComfyNode):
     @classmethod
+    def validate_inputs(cls, sampler_name):
+        return check_sampler_name(sampler_name)
+
+    @classmethod
     def define_schema(cls):
         return io.Schema(
             node_id="ClownSamplerAdvanced_Beta",
@@ -1523,6 +1527,10 @@ class ClownSamplerAdvanced_Beta(io.ComfyNode):
 
 
 class ClownsharKSampler_Beta(io.ComfyNode):
+    @classmethod
+    def validate_inputs(cls, sampler_name):
+        return check_sampler_name(sampler_name)
+
     @classmethod
     def define_schema(cls):
         return io.Schema(
@@ -1958,6 +1966,10 @@ class ClownsharKSampler_Beta(io.ComfyNode):
 
 class ClownsharkChainsampler_Beta(io.ComfyNode):
     @classmethod
+    def validate_inputs(cls, sampler_name):
+        return check_sampler_name(sampler_name)
+
+    @classmethod
     def define_schema(cls):
         return io.Schema(
             node_id="ClownsharkChainsampler_Beta",
@@ -2040,6 +2052,10 @@ class ClownsharkChainsampler_Beta(io.ComfyNode):
 
 
 class ClownSampler_Beta(io.ComfyNode):
+    @classmethod
+    def validate_inputs(cls, sampler_name):
+        return check_sampler_name(sampler_name)
+
     @classmethod
     def define_schema(cls):
         return io.Schema(

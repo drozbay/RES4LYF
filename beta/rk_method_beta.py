@@ -9,7 +9,7 @@ import comfy.supported_models
 import itertools 
 
 from .phi_functions        import Phi
-from .rk_coefficients_beta import get_implicit_sampler_name_list, get_rk_methods_beta, count_history
+from .rk_coefficients_beta import is_implicit_sampler_name, get_rk_methods_beta, count_history
 from ..helper              import ExtraOptions, get_torch_device, clamp_dtype
 from ..latents             import get_orthogonal, get_collinear, get_cosine_similarity, tile_latent, untile_latent
 
@@ -59,7 +59,7 @@ class RK_Method_Beta:
 
         self.rk_type                     : str                      = rk_type
 
-        self.IMPLICIT                    : str                      = rk_type in get_implicit_sampler_name_list(nameOnly=True)
+        self.IMPLICIT                    : str                      = is_implicit_sampler_name(rk_type)
         self.EXPONENTIAL                 : bool                     = RK_Method_Beta.is_exponential(rk_type)
         self.VE_MODEL                    : bool                     = VE_MODEL
         self.FLOW_MODEL                  : bool                     = isinstance(model_sampling, comfy.model_sampling.CONST)
@@ -334,7 +334,7 @@ class RK_Method_Beta:
                 ) -> None:
 
         self.rk_type     = rk_type
-        self.IMPLICIT    = rk_type in get_implicit_sampler_name_list(nameOnly=True)
+        self.IMPLICIT    = is_implicit_sampler_name(rk_type)
         self.EXPONENTIAL = RK_Method_Beta.is_exponential(rk_type) 
 
         sigma            = sigmas[step]
@@ -651,7 +651,7 @@ class RK_Method_Beta:
         else:
             self.__class__ = RK_Method_Linear
 
-        if rk_type in get_implicit_sampler_name_list(nameOnly=True):
+        if is_implicit_sampler_name(rk_type):
             self.IMPLICIT   = True
             self.row_offset = 0
             NS.row_offset   = 0

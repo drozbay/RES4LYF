@@ -13,7 +13,7 @@ from comfy_api.latest import io
 from ..latents               import get_edge_mask
 from ..helper                import OptionsManager, FrameWeightsManager, initialize_or_scale, get_res4lyf_scheduler_list, parse_range_string, parse_tile_sizes, parse_range_string_int
 
-from .rk_coefficients_beta   import RK_SAMPLER_NAMES_BETA_FOLDERS, get_default_sampler_name, get_sampler_name_list, process_sampler_name
+from .rk_coefficients_beta   import RK_SAMPLER_NAMES_BETA_FOLDERS, get_default_sampler_name, get_sampler_name_list, process_sampler_name, check_sampler_name
 
 from .noise_classes          import NOISE_GENERATOR_NAMES_SIMPLE
 from .rk_noise_sampler_beta  import NOISE_MODE_NAMES
@@ -21,6 +21,10 @@ from .constants              import IMPLICIT_TYPE_NAMES, GUIDE_MODE_NAMES_SIMPLE
 
 
 class ClownSamplerSelector_Beta:
+    @classmethod
+    def VALIDATE_INPUTS(cls, sampler_name):
+        return check_sampler_name(sampler_name)
+
     @classmethod
     def INPUT_TYPES(cls):
         return {"required":
@@ -526,6 +530,10 @@ class ClownOptions_ImplicitSteps_Beta:
 
 class ClownOptions_Cycles_Beta:
     @classmethod
+    def VALIDATE_INPUTS(cls, unsampler_override):
+        return check_sampler_name(unsampler_override)
+
+    @classmethod
     def INPUT_TYPES(cls):
         return {"required":
                     {
@@ -711,6 +719,10 @@ class ClownOptions_ExtraOptions_Beta:
 
 
 class ClownOptions_DenoisedSampling_Beta:
+    @classmethod
+    def VALIDATE_INPUTS(cls, unsampler_override):
+        return check_sampler_name(unsampler_override)
+
     @classmethod
     def INPUT_TYPES(cls):
         return {"required":
@@ -968,6 +980,10 @@ class SharkOptions_UltraCascade_Latent_Beta:
 
 
 class ClownOptions_SwapSampler_Beta:
+    @classmethod
+    def VALIDATE_INPUTS(cls, sampler_name):
+        return check_sampler_name(sampler_name)
+
     @classmethod
     def INPUT_TYPES(cls):
         return {
