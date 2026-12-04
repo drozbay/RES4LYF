@@ -1247,7 +1247,8 @@ def get_rk_methods_beta(rk_type       : str,
                         extra_options : Optional[str]    = None,
                         history_cap   : Optional[int]    = None,
                         flow_model    : bool             = False,
-                        sigma_scale   : float            = 1.0
+                        sigma_scale   : float            = 1.0,
+                        weight_limit_reason : Optional[str] = None
                         ):
     
     FSAL             = False
@@ -3122,36 +3123,34 @@ def get_rk_methods_beta(rk_type       : str,
         else:
             history_weight_size = sum(abs(float(weight)) for weight in b[0])
         if history_weight_size > history_weight_limit:
-            RESplain(f"step {step}: {primary_rk_type} history weights {history_weight_size:.2f} over {history_weight_limit}, one history point fewer", debug='debug')
+            form_over_limit = f"{hybrid_stages}h" if hybrid_stages >= 1 else f"{multistep_stages + 1}m"
+            weight_limit_reason = f" ({form_over_limit} weights are too large: {history_weight_size:.2f}, limit: {history_weight_limit})"
             return get_rk_methods_beta(primary_rk_type, h, c1_requested, c2_requested, c3_requested, h_prev, step, history_steps, prev_sigmas, sigmas, sigma, sigma_next, sigma_down, extra_options,
-                                       history_cap=history_stages - 1, flow_model=flow_model, sigma_scale=sigma_scale)
+                                       history_cap=history_stages - 1, flow_model=flow_model, sigma_scale=sigma_scale, weight_limit_reason=weight_limit_reason)
 
     # Log when sampler differs from primary
-    is_normal_multistep = (
-        (primary_rk_type.endswith("2m") and rk_type.endswith("2s") and multistep_stages >= 1) or
-        (primary_rk_type.endswith("3m") and rk_type.endswith("3s") and multistep_stages >= 2) or
-        (primary_rk_type.endswith("4m") and rk_type.endswith("4s") and multistep_stages >= 3) or
-        (primary_rk_type.startswith("deis") and rk_type == "deis" and multistep_stages >= int(primary_rk_type[-2]) - 1)
-    )
-    if rk_type != primary_rk_type and not is_normal_multistep:
-        if sampler_change_reason == "fallback":
+    sampler_used_this_step = rk_type
+    if multistep_stages >= 1:
+        sampler_used_this_step = f"{primary_rk_type[:-3]}_{multistep_stages + 1}m"
+    if sampler_used_this_step != primary_rk_type:
+        if weight_limit_reason is not None:
+            reason_str = weight_limit_reason
+        elif sampler_change_reason == "fallback":
             h_val = long_step_length.item() if isinstance(long_step_length, torch.Tensor) else long_step_length
             reason_str = f" (fallback, h={h_val:.4f})"
         elif sampler_change_reason == "warmup":
             reason_str = " (multistep warmup)"
         elif sampler_change_reason == "initial":
             reason_str = " (initial warmup step)"
-        elif sampler_change_reason == "ramp" and hybrid_stages:
-            reason_str = f" (order ramp, {hybrid_stages}h)"
         elif sampler_change_reason == "ramp":
-            reason_str = f" (order ramp, {multistep_stages + 1}m)"
+            reason_str = " (order ramp)"
         elif sampler_change_reason == "final":
             reason_str = " (final step)"
         elif sampler_change_reason == "large_step":
             reason_str = f" (large step, sigma ratio {float(sigma_next / sigma):.2f})"
         else:
             reason_str = ""
-        RESplain(f"step {step}: {primary_rk_type} -> {rk_type}{reason_str}", debug='debug')
+        RESplain(f"step {step}: {primary_rk_type} -> {sampler_used_this_step}{reason_str}", debug='debug')
 
     return a, b, u, v, ci, multistep_stages, hybrid_stages, FSAL
 
