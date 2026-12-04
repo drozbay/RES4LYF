@@ -639,14 +639,19 @@ class RK_Method_Beta:
 
         RESplain("Switching rk_type to:", swap_type, "at step:", step_sched)
 
-        self.rk_type = swap_type
+        self.switch_rk_type(swap_type, NS)
 
-        if RK_Method_Beta.is_exponential(swap_type):
+        return self.rk_type, True
+
+    def switch_rk_type(self, rk_type:str, NS) -> None:
+        self.rk_type = rk_type
+
+        if RK_Method_Beta.is_exponential(rk_type):
             self.__class__ = RK_Method_Exponential
         else:
             self.__class__ = RK_Method_Linear
 
-        if swap_type in get_implicit_sampler_name_list(nameOnly=True):
+        if rk_type in get_implicit_sampler_name_list(nameOnly=True):
             self.IMPLICIT   = True
             self.row_offset = 0
             NS.row_offset   = 0
@@ -658,7 +663,9 @@ class RK_Method_Beta:
         NS.t_fn     = self.t_fn
         NS.sigma_fn = self.sigma_fn
 
-        return self.rk_type, True
+    def places_a_stage_below_sigma_zero(self, sigma:Tensor, h:Tensor) -> bool:
+        stage_sigmas = self.sigma_fn(self.t_fn(sigma) + h * self.C)
+        return bool((stage_sigmas < 0).any())
 
 
     def bong_iter(self,

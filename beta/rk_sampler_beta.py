@@ -27,6 +27,9 @@ from .constants             import GUIDE_MODE_NAMES_PSEUDOIMPLICIT
 
 _VRAM_CAP_SET = False
 
+# a model has no answer below sigma zero, so a step whose tableau places a stage there is taken by this sampler
+RK_TYPE_FOR_A_STAGE_BELOW_SIGMA_ZERO = "midpoint_2s"
+
 def init_implicit_sampling(
         RK             : RK_Method_Beta,
         x_0            : Tensor,
@@ -692,6 +695,7 @@ def sample_rk_beta(
     data_prev_        = torch.zeros(buffer_size, *x.shape, dtype=work_dtype, device=work_device)
     data_prev_sigmas_ = torch.zeros(buffer_size, dtype=default_dtype, device=work_device)
     history_steps     = 0
+    rk_type_to_return_to = None
     sigma_max_of_the_model   = float(RK.sigma_max)
     sigma_at_run_start       = float(sigmas[step]) / sigma_scale
     run_starts_at_pure_noise = math.isclose(sigma_max_of_the_model, sigma_at_run_start, rel_tol=1e-05) or sigma_at_run_start > sigma_max_of_the_model
@@ -708,6 +712,10 @@ def sample_rk_beta(
     
     while step < num_steps:
         sigma, sigma_next = sigmas[step], sigmas[step+1]
+
+        if rk_type_to_return_to is not None:
+            RK.switch_rk_type(rk_type_to_return_to, NS)
+            rk_type_to_return_to = None
 
         # Apply per-step latent normalization for NestedTensor latents
         if latent_shapes is not None and latent_normalize_idx_0_steps is not None:
@@ -840,6 +848,11 @@ def sample_rk_beta(
 
         NS.set_sde_step(sigma, sigma_next, eta, overshoot, s_noise)
         RK.set_coeff(rk_type, NS.h, c1, c2, c3, step, sigmas, NS.sigma_down, history_steps, data_prev_sigmas_, sigma_scale)
+        if RK.places_a_stage_below_sigma_zero(NS.sigma, NS.h):
+            RESplain(f"{rk_type} places a stage below sigma 0 at step {step_sched}, taking this step with {RK_TYPE_FOR_A_STAGE_BELOW_SIGMA_ZERO}.")
+            rk_type_to_return_to = rk_type
+            RK.switch_rk_type(RK_TYPE_FOR_A_STAGE_BELOW_SIGMA_ZERO, NS)
+            RK.set_coeff(RK_TYPE_FOR_A_STAGE_BELOW_SIGMA_ZERO, NS.h, c1, c2, c3, step, sigmas, NS.sigma_down, history_steps, data_prev_sigmas_, sigma_scale)
         NS.set_substep_list(RK)
 
         if (noise_scaling_eta > 0 or noise_scaling_weight != 0) and noise_scaling_type != "model_d":
