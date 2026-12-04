@@ -27,7 +27,9 @@ from .constants             import GUIDE_MODE_NAMES_PSEUDOIMPLICIT
 
 _VRAM_CAP_SET = False
 
-# a model has no answer below sigma zero, so a step whose tableau places a stage there is taken by this sampler
+# When a sampler asks for a stage below sigma zero revert to this RK method
+# TODO: Think about if this should be set per sampler. Right now this only applies
+# to crouzeix_3s and kraaijevanger_spijker_2s.
 RK_TYPE_FOR_A_STAGE_BELOW_SIGMA_ZERO = "midpoint_2s"
 
 def init_implicit_sampling(
