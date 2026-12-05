@@ -26,8 +26,8 @@ from nodes import MAX_RESOLUTION
 
 
 
-from .beta.rk_method_beta        import RK_Method_Beta
-from .beta.rk_noise_sampler_beta import RK_NoiseSampler, NOISE_MODE_NAMES
+from .sampling.rk_method_beta        import RK_Method_Beta
+from .sampling.rk_noise_sampler_beta import RK_NoiseSampler, NOISE_MODE_NAMES
 from .helper                     import get_res4lyf_scheduler_list
 from .sigmas                     import get_sigmas
 from .images                     import image_resize

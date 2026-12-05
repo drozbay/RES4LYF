@@ -17,7 +17,7 @@ from nodes import MAX_RESOLUTION
 
 from .helper             import ExtraOptions, initialize_or_scale, extra_options_flag, get_extra_options_list, extract_cond_from_guider, get_torch_device
 from .latents            import latent_meancenter_channels, latent_stdize_channels, get_edge_mask, apply_to_state_info_tensors, rehash_latent_item_ids
-from .beta.noise_classes import NOISE_GENERATOR_NAMES, NOISE_GENERATOR_CLASSES, prepare_noise
+from .sampling.noise_classes import NOISE_GENERATOR_NAMES, NOISE_GENERATOR_CLASSES, prepare_noise
 
 def fp_or(tensor1, tensor2):
     return torch.maximum(tensor1, tensor2)

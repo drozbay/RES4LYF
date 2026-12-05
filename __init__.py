@@ -418,14 +418,14 @@ if os.path.exists(file_path):
 
 
 try:
-    from .beta import add_beta
+    from .sampling import add_beta
     NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS, extra_samplers = add_beta(NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS, extra_samplers)
     flags["beta_samplers"] = True
     RESplain("Importing beta samplers.")
 except ImportError:
     try:
         import importlib
-        for module_name in ["RES4LYF.beta", "res4lyf.beta"]:
+        for module_name in ["RES4LYF.sampling", "res4lyf.sampling"]:
             try:
                 beta_module = importlib.import_module(module_name)
                 add_beta = beta_module.add_beta

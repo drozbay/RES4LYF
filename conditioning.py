@@ -22,7 +22,7 @@ from .sigmas  import get_sigmas
 from .helper  import initialize_or_scale, precision_tool, get_res4lyf_scheduler_list, pad_tensor_list_to_max_len, get_torch_device, clamp_dtype
 from .latents import get_orthogonal, get_collinear
 from .res4lyf import RESplain
-from .beta.constants import MAX_STEPS
+from .sampling.constants import MAX_STEPS
 from .attention_masks import FullAttentionMask, FullAttentionMaskHiDream, CrossAttentionMask, SplitAttentionMask, RegionalContext
 
 from .flux.redux import ReReduxImageEncoder

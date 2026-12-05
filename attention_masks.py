@@ -19,7 +19,7 @@ from .sigmas  import get_sigmas
 from .helper  import initialize_or_scale, precision_tool, get_res4lyf_scheduler_list, get_torch_device
 from .latents import get_orthogonal, get_collinear, get_edge_mask, checkerboard_variable
 from .res4lyf import RESplain
-from .beta.constants import MAX_STEPS
+from .sampling.constants import MAX_STEPS
 
 
 
