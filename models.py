@@ -95,10 +95,7 @@ def time_snr_shift_linear(alpha, t):
 COMPILE_MODES = ["default", "max-autotune", "max-autotune-no-cudagraphs", "reduce-overhead"]
 
 
-class TorchCompileModels: 
-    def __init__(self):
-        self._compiled = False
-
+class TorchCompileModels:
     @classmethod
     def INPUT_TYPES(s):
         return {"required": { 
@@ -115,86 +112,10 @@ class TorchCompileModels:
     RETURN_NAMES = ("model",)
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/model_patches"
+    DEPRECATED   = True
 
-    def main(self,
-            model,
-            backend       = "inductor",
-            mode          = "default",
-            fullgraph     = False,
-            dynamic       = False,
-            dynamo_cache_size_limit = 64,
-            triton_max_block_x = 0,
-            ):
-        
-        m = model.clone()
-        diffusion_model = m.get_model_object("diffusion_model")
-        torch._dynamo.config.cache_size_limit = dynamo_cache_size_limit
-        
-        if triton_max_block_x > 0:
-            import os
-            os.environ["TRITON_MAX_BLOCK_X"] = "4096"
-        
-        if not self._compiled:
-            try:
-                if hasattr(diffusion_model, "double_blocks"):
-                    for i, block in enumerate(diffusion_model.double_blocks):
-                        m.add_object_patch(f"diffusion_model.double_blocks.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                    self._compiled = True
-                    
-                if hasattr(diffusion_model, "single_blocks"):
-                    for i, block in enumerate(diffusion_model.single_blocks):
-                        m.add_object_patch(f"diffusion_model.single_blocks.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                    self._compiled = True
-                    
-                if hasattr(diffusion_model, "double_layers"):
-                    for i, block in enumerate(diffusion_model.double_layers):
-                        m.add_object_patch(f"diffusion_model.double_layers.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                    self._compiled = True
-                    
-                if hasattr(diffusion_model, "single_layers"):
-                    for i, block in enumerate(diffusion_model.single_layers):
-                        m.add_object_patch(f"diffusion_model.single_layers.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                    self._compiled = True
-                    
-                    
-                    
-                if hasattr(diffusion_model, "double_stream_blocks"):
-                    for i, block in enumerate(diffusion_model.double_stream_blocks):
-                        m.add_object_patch(f"diffusion_model.double_stream_blocks.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                    self._compiled = True
-                    
-                if hasattr(diffusion_model, "single_stream_blocks"):
-                    for i, block in enumerate(diffusion_model.single_stream_blocks):
-                        m.add_object_patch(f"diffusion_model.single_stream_blocks.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                    self._compiled = True
-                                        
-                                        
-                                        
-                if hasattr(diffusion_model, "joint_blocks"):
-                    for i, block in enumerate(diffusion_model.joint_blocks):
-                        m.add_object_patch(f"diffusion_model.joint_blocks.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                    self._compiled = True
-                    
-                if hasattr(diffusion_model, "blocks"):
-                    for i, block in enumerate(diffusion_model.blocks):
-                        m.add_object_patch(f"diffusion_model.blocks.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                    self._compiled = True
-                    
-                if self._compiled == False:
-                    raise RuntimeError("Model not compiled. Verify that this is a Flux, SD3.5, HiDream, WAN, or Aura model!")
-                
-                compile_settings = {
-                    "backend": backend,
-                    "mode": mode,
-                    "fullgraph": fullgraph,
-                    "dynamic": dynamic,
-                }
-                
-                setattr(m.model, "compile_settings", compile_settings)
-            except:
-                raise RuntimeError("Failed to compile model. Verify that this is a Flux, SD3.5, HiDream, WAN, or Aura model!")
-        
-        return (m, )
+    def main(self, **kwargs):
+        raise RuntimeError("TorchCompileModels was removed in RES4LYF 2.0. Use ComfyUI's TorchCompileModel node instead.")
 
 
 class ReWanPatcherAdvanced:
@@ -1371,10 +1292,7 @@ def sd_save_checkpoint(output_path, model, clip=None, vae=None, clip_vision=None
 
 
 # Code adapted from https://github.com/kijai/ComfyUI-KJNodes
-class TorchCompileModelFluxAdvanced: 
-    def __init__(self):
-        self._compiled = False
-
+class TorchCompileModelFluxAdvanced:
     @classmethod
     def INPUT_TYPES(s):
         return {"required": { 
@@ -1391,68 +1309,13 @@ class TorchCompileModelFluxAdvanced:
     RETURN_NAMES = ("model",)
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/model_patches"
+    DEPRECATED   = True
 
-    def parse_blocks(self, blocks_str):
-        blocks = []
-        for part in blocks_str.split(','):
-            part = part.strip()
-            if '-' in part:
-                start, end = map(int, part.split('-'))
-                blocks.extend(range(start, end + 1))
-            else:
-                blocks.append(int(part))
-        return blocks
-
-    def main(self,
-            model,
-            backend       = "inductor",
-            mode          = "default",
-            fullgraph     = False,
-            single_blocks = "0-37",
-            double_blocks = "0-18",
-            dynamic       = False,
-            ):
-        
-        single_block_list = self.parse_blocks(single_blocks)
-        double_block_list = self.parse_blocks(double_blocks)
-        m = model.clone()
-        diffusion_model = m.get_model_object("diffusion_model")
-        
-        if not self._compiled:
-            try:
-                for i, block in enumerate(diffusion_model.double_blocks):
-                    if i in double_block_list:
-                        m.add_object_patch(f"diffusion_model.double_blocks.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                for i, block in enumerate(diffusion_model.single_blocks):
-                    if i in single_block_list:
-                        m.add_object_patch(f"diffusion_model.single_blocks.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                self._compiled = True
-                compile_settings = {
-                    "backend": backend,
-                    "mode": mode,
-                    "fullgraph": fullgraph,
-                    "dynamic": dynamic,
-                }
-                setattr(m.model, "compile_settings", compile_settings)
-            except:
-                raise RuntimeError("Failed to compile model. Verify that this is a Flux model!")
-        
-        return (m, )
-        # rest of the layers that are not patched
-        # diffusion_model.final_layer = torch.compile(diffusion_model.final_layer, mode=mode, fullgraph=fullgraph, backend=backend)
-        # diffusion_model.guidance_in = torch.compile(diffusion_model.guidance_in, mode=mode, fullgraph=fullgraph, backend=backend)
-        # diffusion_model.img_in = torch.compile(diffusion_model.img_in, mode=mode, fullgraph=fullgraph, backend=backend)
-        # diffusion_model.time_in = torch.compile(diffusion_model.time_in, mode=mode, fullgraph=fullgraph, backend=backend)
-        # diffusion_model.txt_in = torch.compile(diffusion_model.txt_in, mode=mode, fullgraph=fullgraph, backend=backend)
-        # diffusion_model.vector_in = torch.compile(diffusion_model.vector_in, mode=mode, fullgraph=fullgraph, backend=backend)
-        
-        #   @torch.compile(mode="default", dynamic=False, fullgraph=False, backend="inductor")
+    def main(self, **kwargs):
+        raise RuntimeError("TorchCompileModelFluxAdv was removed in RES4LYF 2.0. Use ComfyUI's TorchCompileModel node instead.")
         
 
 class TorchCompileModelAura:
-    def __init__(self):
-        self._compiled = False
-
     @classmethod
     def INPUT_TYPES(s):
         return {"required": { 
@@ -1468,43 +1331,12 @@ class TorchCompileModelAura:
     RETURN_NAMES = ("model",)
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/model_patches"
+    DEPRECATED   = True
 
-    def main(self,
-            model,
-            backend       = "inductor",
-            mode          = "default",
-            fullgraph     = False,
-            dynamic       = False,
-            dynamo_cache_size_limit = 64,
-            ):
-
-        m = model.clone()
-        diffusion_model = m.get_model_object("diffusion_model")
-        torch._dynamo.config.cache_size_limit = dynamo_cache_size_limit
-        
-        if not self._compiled:
-            try:
-                for i, block in enumerate(diffusion_model.double_layers):
-                    m.add_object_patch(f"diffusion_model.double_layers.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                for i, block in enumerate(diffusion_model.single_layers):
-                    m.add_object_patch(f"diffusion_model.single_layers.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                self._compiled = True
-                compile_settings = {
-                    "backend": backend,
-                    "mode": mode,
-                    "fullgraph": fullgraph,
-                    "dynamic": dynamic,
-                }
-                setattr(m.model, "compile_settings", compile_settings)
-            except:
-                raise RuntimeError("Failed to compile model. Verify that this is an AuraFlow model!")
-        
-        return (m, )
+    def main(self, **kwargs):
+        raise RuntimeError("TorchCompileModelAura was removed in RES4LYF 2.0. Use ComfyUI's TorchCompileModel node instead.")
 
 class TorchCompileModelSD35:
-    def __init__(self):
-        self._compiled = False
-
     @classmethod
     def INPUT_TYPES(s):
         return {"required": { 
@@ -1520,42 +1352,13 @@ class TorchCompileModelSD35:
     RETURN_NAMES = ("model",)
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/model_patches"
+    DEPRECATED   = True
 
-    def main(self,
-            model,
-            backend       = "inductor",
-            mode          = "default",
-            fullgraph     = False,
-            dynamic       = False,
-            dynamo_cache_size_limit = 64,
-            ):
-        
-        m = model.clone()
-        diffusion_model = m.get_model_object("diffusion_model")
-        torch._dynamo.config.cache_size_limit = dynamo_cache_size_limit
-        
-        if not self._compiled:
-            try:
-                for i, block in enumerate(diffusion_model.joint_blocks):
-                    m.add_object_patch(f"diffusion_model.joint_blocks.{i}", torch.compile(block, mode=mode, dynamic=dynamic, fullgraph=fullgraph, backend=backend))
-                self._compiled = True
-                compile_settings = {
-                    "backend"  : backend,
-                    "mode"     : mode,
-                    "fullgraph": fullgraph,
-                    "dynamic"  : dynamic,
-                }
-                setattr(m.model, "compile_settings", compile_settings)
-            except:
-                raise RuntimeError("Failed to compile model. Verify that this is a SD3.5 model!")
-        
-        return (m, )
+    def main(self, **kwargs):
+        raise RuntimeError("TorchCompileModelSD35 was removed in RES4LYF 2.0. Use ComfyUI's TorchCompileModel node instead.")
 
 
 class ClownpileModelWanVideo:
-    def __init__(self):
-        self._compiled = False
-
     @classmethod
     def INPUT_TYPES(s):
         return {
@@ -1577,41 +1380,8 @@ class ClownpileModelWanVideo:
 
     CATEGORY = "RES4LYF/model"
     EXPERIMENTAL = True
+    DEPRECATED = True
 
-    def patch(self, model, backend, fullgraph, mode, dynamic, dynamo_cache_size_limit, skip_self_attn_blocks, compile_transformer_blocks, force_recompile):
-        m = model.clone()
-        diffusion_model = m.get_model_object("diffusion_model")
-        torch._dynamo.config.cache_size_limit = dynamo_cache_size_limit
-        
-        skip_self_attn_blocks = parse_range_string(skip_self_attn_blocks)
-        
-        if force_recompile:
-            self._compiled = False
-        
-        if not self._compiled:
-            try:
-                if compile_transformer_blocks:
-                    for i, block in enumerate(diffusion_model.blocks):
-                        #if i % 2 == 1:
-                        if i not in skip_self_attn_blocks:
-                            compiled_block = torch.compile(block, fullgraph=fullgraph, dynamic=dynamic, backend=backend, mode=mode)
-                            m.add_object_patch(f"diffusion_model.blocks.{i}", compiled_block)
-                        #block.self_attn = torch.compile(block.self_attn, fullgraph=fullgraph, dynamic=dynamic, backend=backend, mode=mode)
-                        #block.cross_attn = torch.compile(block.cross_attn, fullgraph=fullgraph, dynamic=dynamic, backend=backend, mode=mode)
-                        #if i < compile_self_attn_blocks:
-                        #    block.self_attn = torch.compile(block.self_attn, fullgraph=fullgraph, dynamic=dynamic, backend=backend, mode=mode)
-                        #    #compiled_block = torch.compile(block, fullgraph=fullgraph, dynamic=dynamic, backend=backend, mode=mode)
-                        #    #m.add_object_patch(f"diffusion_model.blocks.{i}", compiled_block)
-                        #block.cross_attn = torch.compile(block.cross_attn, fullgraph=fullgraph, dynamic=dynamic, backend=backend, mode=mode)
-                self._compiled = True
-                compile_settings = {
-                    "backend": backend,
-                    "mode": mode,
-                    "fullgraph": fullgraph,
-                    "dynamic": dynamic,
-                }
-                setattr(m.model, "compile_settings", compile_settings)
-            except:
-                raise RuntimeError("Failed to compile model. Verify that this is a WAN model!")
-        return (m, )
+    def patch(self, **kwargs):
+        raise RuntimeError("ClownpileModelWanVideo was removed in RES4LYF 2.0. Use ComfyUI's TorchCompileModel node instead.")
 
