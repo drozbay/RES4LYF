@@ -41,24 +41,12 @@ class set_precision_sigmas:
     RETURN_TYPES = ("SIGMAS",)
     RETURN_NAMES = ("passthrough",)
     CATEGORY = "RES4LYF/precision"
+    DEPRECATED = True
 
     FUNCTION = "main"
 
-    def main(self, precision="32", sigmas=None, set_default=False):
-        match precision:
-            case "16":
-                if set_default is True:
-                    torch.set_default_dtype(torch.float16)
-                sigmas = sigmas.to(torch.float16)
-            case "32":
-                if set_default is True:
-                    torch.set_default_dtype(torch.float32)
-                sigmas = sigmas.to(torch.float32)
-            case "64":
-                if set_default is True:
-                    torch.set_default_dtype(torch.float64)
-                sigmas = sigmas.to(torch.float64)
-        return (sigmas, )
+    def main(self, **kwargs):
+        raise RuntimeError("Sigmas Recast was removed in RES4LYF 2.0. Use the ClownOptions Precision node instead.")
 
 
 class SimpleInterpolator(nn.Module):

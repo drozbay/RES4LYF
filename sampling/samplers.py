@@ -19,7 +19,7 @@ from comfy_api.latest import io
 import re
 import latent_preview
 
-from ..helper               import initialize_or_scale, get_res4lyf_scheduler_list, OptionsManager, ExtraOptions, extract_cond_from_guider, clamp_dtype, get_torch_device
+from ..helper               import initialize_or_scale, get_res4lyf_scheduler_list, OptionsManager, ExtraOptions, extract_cond_from_guider, precision_option, get_torch_device
 from ..res4lyf              import RESplain
 from ..latents              import normalize_zscore, get_orthogonal, hash_latent_items, align_state_info
 from ..sigmas               import get_sigmas
@@ -73,8 +73,7 @@ def generate_init_noise(x, seed, noise_type_init, noise_stdev, noise_mean, noise
     if noise_type_init == "none" or noise_stdev == 0.0:
         return torch.zeros_like(x)
 
-    noise_dtype  = EO("noise_dtype", torch.float32) if EO is not None else torch.float32
-    noise_dtype  = clamp_dtype(noise_dtype, x.device)
+    noise_dtype  = precision_option(EO, "noise_dtype", torch.float32, x.device) if EO is not None else torch.float32
     noise_device = torch.device(EO("noise_device", "cpu")) if EO is not None else torch.device("cpu")
     generator    = torch.Generator(device=noise_device).manual_seed(seed)
     streams      = x.unbind() if isinstance(x, comfy.nested_tensor.NestedTensor) else [x]
@@ -361,8 +360,8 @@ class SharkSampler:
                 guider = None
                 work_model = model
 
-            default_dtype   = clamp_dtype(EO("default_dtype", torch.float64), default_device, work_model.load_device)
-            work_dtype      = clamp_dtype(EO("work_dtype",    torch.float32), default_device, work_model.load_device)   # latent-sized tensors; sigmas stay at default_dtype
+            default_dtype   = precision_option(EO, "default_dtype", torch.float64, default_device, work_model.load_device)
+            work_dtype      = precision_option(EO, "work_dtype",    torch.float32, default_device, work_model.load_device)   # latent-sized tensors; sigmas stay at default_dtype
             
             if latent_image is not None:
                 latent_image = latent_image.copy()
@@ -1317,7 +1316,7 @@ class ClownSamplerAdvanced_Beta(io.ComfyNode):
             options_mgr = OptionsManager(options_group=options_group, **kwargs)
             extra_options    += "\n" + options_mgr.get('extra_options', "")
             EO = ExtraOptions(extra_options)
-            default_dtype = EO("default_dtype", torch.float64)
+            default_dtype = precision_option(EO, "default_dtype", torch.float64)
 
     
     

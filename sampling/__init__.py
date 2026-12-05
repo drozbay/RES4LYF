@@ -58,6 +58,7 @@ def add_beta(NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS, extra_samplers):
         "SharkOptions_StartStep_Beta"     : samplers_extensions.SharkOptions_StartStep_Beta,
         
         "ClownOptions_Combine"            : samplers_extensions.ClownOptions_Combine,
+        "ClownOptions_Precision"          : samplers_extensions.ClownOptions_Precision,
         "ClownOptions_Frameweights"       : samplers_extensions.ClownOptions_Frameweights,
         "ClownOptions_FlowGuide"          : samplers_extensions.ClownOptions_FlowGuide,
         
@@ -154,6 +155,7 @@ def add_beta(NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS, extra_samplers):
             "SharkOptions_StartStep_Beta"           : "SharkOptions Start Step",
             "SharkOptions_UltraCascade_Latent_Beta" : "SharkOptions UltraCascade Latent",
             "ClownOptions_Combine"                  : "ClownOptions Combine",
+            "ClownOptions_Precision"                : "ClownOptions Precision",
             "ClownOptions_Frameweights"             : "ClownOptions Frameweights",
             "SharkOptions_GuiderInput"              : "SharkOptions Guider Input",
             "ClownOptions_Tile_Beta"                : "ClownOptions Tile",

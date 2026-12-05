@@ -39,6 +39,19 @@ def clamp_dtype(dtype, *devices):
         return torch.float32
     return dtype
 
+PRECISION_NODE_FLAG_PREFIX = "precision_node_"
+
+def precision_option(EO, flag, default, *devices):
+    flag_from_precision_node  = PRECISION_NODE_FLAG_PREFIX + flag
+    dtype_from_precision_node = EO(flag_from_precision_node, default)
+    dtype                     = EO(flag, dtype_from_precision_node)
+
+    typed_flag_is_present     = EO(flag, "") != ""
+    precision_node_asked      = EO(flag_from_precision_node, "") != ""
+    if precision_node_asked and not typed_flag_is_present and dtype == torch.float64 and not all(fp64_available(d) for d in devices):
+        raise RuntimeError("ClownOptions Precision is set to float64, which this device does not support.")
+    return clamp_dtype(dtype, *devices)
+
 
 
 

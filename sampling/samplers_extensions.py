@@ -11,7 +11,7 @@ from nodes import MAX_RESOLUTION
 from comfy_api.latest import io
 
 from ..latents               import get_edge_mask
-from ..helper                import OptionsManager, FrameWeightsManager, initialize_or_scale, get_res4lyf_scheduler_list, parse_range_string, parse_tile_sizes, parse_range_string_int
+from ..helper                import OptionsManager, FrameWeightsManager, PRECISION_NODE_FLAG_PREFIX, initialize_or_scale, get_res4lyf_scheduler_list, parse_range_string, parse_tile_sizes, parse_range_string_int
 
 from .rk_coefficients_beta   import RK_SAMPLER_NAMES_BETA_FOLDERS, get_default_sampler_name, get_sampler_name_list, process_sampler_name, check_sampler_name
 
@@ -2621,6 +2621,40 @@ class ClownOptions_Combine(io.ComfyNode):
     @classmethod
     def execute(cls, options_group=None, **kwargs):
         return io.NodeOutput(OptionsManager(options_group=options_group, **kwargs).as_dict())
+
+
+
+class ClownOptions_Precision(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="ClownOptions_Precision",
+            display_name="ClownOptions Precision",
+            category="RES4LYF/sampler_options",
+            inputs=[
+                io.Combo.Input("math_precision",   options=["float64", "float32"], default="float64", tooltip="Precision of the sigmas and the sampler's step math."),
+                io.Combo.Input("latent_precision", options=["float32", "float64"], default="float32", tooltip="Precision of the latents and of the model call."),
+                io.Combo.Input("noise_precision",  options=["float32", "float64"], default="float32", tooltip="Precision of the generated noise."),
+                io.Custom("OPTIONS").Input("options", optional=True),
+            ],
+            outputs=[io.Custom("OPTIONS").Output(display_name="options")],
+        )
+
+    @classmethod
+    def execute(cls, math_precision, latent_precision, noise_precision, options=None):
+        options = options.copy() if options is not None else {}
+
+        lines_for_the_samplers = "\n".join([
+            f"{PRECISION_NODE_FLAG_PREFIX}default_dtype={math_precision}",
+            f"{PRECISION_NODE_FLAG_PREFIX}work_dtype={latent_precision}",
+            f"{PRECISION_NODE_FLAG_PREFIX}noise_dtype={noise_precision}",
+        ])
+        if 'extra_options' in options:
+            options['extra_options'] += '\n' + lines_for_the_samplers
+        else:
+            options['extra_options']  = lines_for_the_samplers
+
+        return io.NodeOutput(options)
 
 
 

@@ -14,7 +14,7 @@ from .noise_classes import NOISE_GENERATOR_CLASSES, NOISE_GENERATOR_CLASSES_SIMP
 from .constants     import MAX_STEPS
 from .rk_coefficients_beta import SAMPLERS_WITH_SHARED_SUBSTEP_NOISE
 
-from ..helper       import ExtraOptions, has_nested_attr, clamp_dtype, get_torch_device
+from ..helper       import ExtraOptions, has_nested_attr, precision_option, get_torch_device
 from ..latents      import normalize_zscore, get_orthogonal, get_collinear, is_packed_latent
 from ..res4lyf      import RESplain
 
@@ -253,7 +253,7 @@ class RK_NoiseSampler:
         self.noise_boost_substep    = noise_boost_substep
         self.s_in                   = x.new_ones([1], dtype=self.dtype, device=self.device)
 
-        noise_dtype  = clamp_dtype(self.EO("noise_dtype", torch.float32), x.device)
+        noise_dtype  = precision_option(self.EO, "noise_dtype", torch.float32, x.device)
         noise_device = torch.device(self.EO("noise_device", x.device.type))
         empty_tensor_with_the_noise_dtype_and_device = torch.empty(x.shape, dtype=noise_dtype, device=noise_device)
 

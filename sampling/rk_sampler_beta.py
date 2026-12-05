@@ -11,7 +11,7 @@ from comfy.model_sampling import EPS
 import comfy
 
 from ..res4lyf              import RESplain, remember_lines_printed_once_while_running
-from ..helper               import ExtraOptions, FrameWeightsManager, clamp_dtype
+from ..helper               import ExtraOptions, FrameWeightsManager, precision_option
 from ..latents              import lagrange_interpolation, get_collinear, get_orthogonal, get_cosine_similarity, get_pearson_similarity, \
                                    get_slerp_weight_for_cossim, get_slerp_ratio, slerp_tensor, get_edge_mask, normalize_zscore, \
                                    compute_slerp_ratio_for_target, find_slerp_ratio_grid, \
@@ -292,8 +292,6 @@ def sample_rk_beta(
     #       work_dtype=float64 restores the classic full-float64 behavior.
     #   noise_dtype (float32) and noise_device (the work device): where the noise is made, same as ComfyUI native.
     EO             = ExtraOptions(extra_options)
-    default_dtype  = EO("default_dtype", torch.float64)
-    work_dtype     = EO("work_dtype",    torch.float32)
 
     REPORT_VRAM    = EO("report_vram") and torch.cuda.is_available()
     if REPORT_VRAM:
@@ -318,8 +316,8 @@ def sample_rk_beta(
     work_device    = EO("work_device", "") or model_device
     if EO("work_device_cpu"):
         work_device = 'cpu'
-    default_dtype  = clamp_dtype(default_dtype, work_device)
-    work_dtype     = clamp_dtype(work_dtype, work_device)
+    default_dtype  = precision_option(EO, "default_dtype", torch.float64, work_device)
+    work_dtype     = precision_option(EO, "work_dtype",    torch.float32, work_device)
 
     state_info     = {} if state_info     is None else state_info
     state_info_out = {} if state_info_out is None else state_info_out
