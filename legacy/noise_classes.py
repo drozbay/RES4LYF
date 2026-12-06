@@ -5,7 +5,6 @@ import torch.nn.functional as F
 from typing import Callable, Tuple
 from math import pi
 from comfy.k_diffusion.sampling import BrownianTreeNoiseSampler
-from torch.distributions import StudentT, Laplace
 import numpy as np
 import pywt
 import functools
@@ -80,6 +79,17 @@ def scale_to_range(x, scaled_min = -1.73, scaled_max = 1.73): #1.73 is roughly t
 
 def normalize(x):
      return (x - x.mean())/ x.std()
+
+def laplace_sample(size, loc, scale, generator):
+    uniform = torch.empty(size).uniform_(torch.finfo(torch.get_default_dtype()).eps - 1, 1, generator=generator)
+    return loc - scale * uniform.sign() * torch.log1p(-uniform.abs())
+
+def student_t_sample(size, loc, scale, df, generator):
+    df          = torch.as_tensor(float(df))
+    normal      = torch.empty(size).normal_(generator=generator)
+    chi_squared = torch._standard_gamma((0.5 * df).expand(size), generator=generator) / 0.5
+    chi_squared = chi_squared.clamp(min=torch.finfo(chi_squared.dtype).tiny)
+    return loc + scale * (normal * torch.rsqrt(chi_squared / df))
 
 class NoiseGenerator:
     def __init__(self, x=None, size=None, dtype=None, layout=None, device=None, seed=42, generator=None, sigma_min=None, sigma_max=None):
@@ -404,11 +414,9 @@ class LaplacianNoiseGenerator(NoiseGenerator):
 
         noise = torch.randn(self.size, dtype=self.dtype, layout=self.layout, device=self.device, generator=self.generator) / 4.0
 
-        rng_state = torch.random.get_rng_state()
-        torch.manual_seed(self.generator.initial_seed())
-        laplacian_noise = Laplace(loc=self.loc, scale=self.scale).rsample(self.size).to(self.device)
+        own_generator   = torch.Generator().manual_seed(self.generator.initial_seed())
+        laplacian_noise = laplace_sample(self.size, self.loc, self.scale, own_generator).to(self.device)
         self.generator.manual_seed(self.generator.initial_seed() + 1)
-        torch.random.set_rng_state(rng_state)
 
         noise += laplacian_noise
         return noise / noise.std()
@@ -425,10 +433,9 @@ class StudentTNoiseGenerator(NoiseGenerator):
         # b, c, h, w = self.size
         # orig_h, orig_w = h, w
 
-        rng_state = torch.random.get_rng_state()
-        torch.manual_seed(self.generator.initial_seed())
+        own_generator = torch.Generator().manual_seed(self.generator.initial_seed())
 
-        noise = StudentT(loc=self.loc, scale=self.scale, df=self.df).rsample(self.size)
+        noise = student_t_sample(self.size, self.loc, self.scale, self.df, own_generator)
 
         s = torch.quantile(noise.flatten(start_dim=1).abs(), 0.75, dim=-1)
         
@@ -441,7 +448,6 @@ class StudentTNoiseGenerator(NoiseGenerator):
         noise_latent = torch.copysign(torch.pow(torch.abs(noise), 0.5), noise).to(self.device)
 
         self.generator.manual_seed(self.generator.initial_seed() + 1)
-        torch.random.set_rng_state(rng_state)
         return (noise_latent - noise_latent.mean()) / noise_latent.std()
 
 class WaveletNoiseGenerator(NoiseGenerator):

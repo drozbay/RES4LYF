@@ -252,11 +252,6 @@ class VAEEncodeAdvanced:
         
         ratio = 8 # latent compression factor
         
-        # this is unfortunately required to avoid apparent non-deterministic outputs. 
-        # without setting the seed each time, the outputs of the VAE encode will change with every generation.
-        torch     .manual_seed    (42)          
-        torch.cuda.manual_seed_all(42)
-
         image_1 = image_1.clone() if image_1 is not None else None
         image_2 = image_2.clone() if image_2 is not None else None
 
@@ -349,11 +344,6 @@ class VAEStyleTransferLatent:
             ):
         
         from comfy.ldm.cascade.stage_c_coder import StageC_coder
-        
-        # this is unfortunately required to avoid apparent non-deterministic outputs. 
-        # without setting the seed each time, the outputs of the VAE encode will change with every generation.
-        torch     .manual_seed    (42)          
-        torch.cuda.manual_seed_all(42)
         
         denoised = latent   .get('state_info', {}).get('raw_x')
         y0       = style_ref.get('state_info', {}).get('raw_x')
@@ -647,11 +637,6 @@ class LatentUpscaleWithVAE:
             ):
         
         ratio = 8 # latent compression factor
-        
-        # this is unfortunately required to avoid apparent non-deterministic outputs. 
-        # without setting the seed each time, the outputs of the VAE encode will change with every generation.
-        torch     .manual_seed    (42)          
-        torch.cuda.manual_seed_all(42)
         
         images_prev_list, latent_prev_list = [], []
         
