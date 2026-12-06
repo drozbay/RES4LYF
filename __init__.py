@@ -132,7 +132,6 @@ NODE_CLASS_MAPPINGS = {
     "LatentNoiseList"                     : nodes_latents.LatentNoiseList,
     "AdvancedNoise"                       : nodes_latents.AdvancedNoise,
 
-    "LatentNoiseBatch_perlin"             : nodes_latents.LatentNoiseBatch_perlin,
     "LatentNoiseBatch_fractal"            : nodes_latents.LatentNoiseBatch_fractal,
     "LatentNoiseBatch_gaussian"           : nodes_latents.LatentNoiseBatch_gaussian,
     "LatentNoiseBatch_gaussian_channels"  : nodes_latents.LatentNoiseBatch_gaussian_channels,
@@ -311,9 +310,7 @@ NODE_CLASS_MAPPINGS = {
     "Sigmas GilbreathSequence"            : sigmas.sigmas_gilbreath_sequence,
     "Sigmas CNFInverse"                   : sigmas.sigmas_cnf_inverse,
     "Sigmas RiemannianFlow"               : sigmas.sigmas_riemannian_flow,
-    "Sigmas LangevinDynamics"             : sigmas.sigmas_langevin_dynamics,
     "Sigmas PersistentHomology"           : sigmas.sigmas_persistent_homology,
-    "Sigmas NormalizingFlows"             : sigmas.sigmas_normalizing_flows,
     
     "ClownScheduler"                      : sigmas.ClownScheduler, # for modulating parameters
     "Tan Scheduler"                       : sigmas.tan_scheduler,

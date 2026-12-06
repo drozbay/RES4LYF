@@ -172,10 +172,8 @@ class TextShuffle:
     CATEGORY = "RES4LYF/text"
 
     def main(self, text, separator, seed, ):
-        if seed is not None:
-            random.seed(seed)
         parts = text.split(separator)
-        random.shuffle(parts)
+        random.Random(seed).shuffle(parts)
         shuffled_text = separator.join(parts)
 
         return (shuffled_text, )
@@ -245,10 +243,8 @@ class TextShuffleAndTruncate:
     CATEGORY = "RES4LYF/text"
 
     def main(self, text, separator, truncate_words_to, truncate_tokens_to, seed, clip=None):
-        if seed is not None:
-            random.seed(seed)
         parts = text.split(separator)
-        random.shuffle(parts)
+        random.Random(seed).shuffle(parts)
         shuffled_text = separator.join(parts)
 
         words = shuffled_text.split()

@@ -25,8 +25,6 @@ from .rk_guide_func_beta    import LatentGuide
 from .phi_functions         import Phi
 from .constants             import GUIDE_MODE_NAMES_PSEUDOIMPLICIT
 
-_VRAM_CAP_SET = False
-
 # When a sampler asks for a stage below sigma zero revert to this RK method
 # TODO: Think about if this should be set per sampler. Right now this only applies
 # to crouzeix_3s and kraaijevanger_spijker_2s.
@@ -296,20 +294,6 @@ def sample_rk_beta(
     REPORT_VRAM    = EO("report_vram") and torch.cuda.is_available()
     if REPORT_VRAM:
         torch.cuda.reset_peak_memory_stats()
-
-    # vram_cap_gb=N caps the CUDA allocator so OOM reproduces deterministically — headroom flags
-    # like --reserve-vram get absorbed by ComfyUI's weight paging instead of failing
-    global _VRAM_CAP_SET
-    vram_cap_gb    = EO("vram_cap_gb", 0.0)
-    if torch.cuda.is_available():
-        if vram_cap_gb > 0:
-            total_vram = torch.cuda.get_device_properties(0).total_memory
-            torch.cuda.set_per_process_memory_fraction(min(1.0, vram_cap_gb * 1024**3 / total_vram))
-            RESplain(f"vram_cap_gb: capping allocator at {vram_cap_gb} GB of {total_vram / 1024**3:.1f} GB", debug=False)
-            _VRAM_CAP_SET = True
-        elif _VRAM_CAP_SET:
-            torch.cuda.set_per_process_memory_fraction(1.0)
-            _VRAM_CAP_SET = False
 
     extra_args     = {} if extra_args     is None else extra_args
     model_device   = model.inner_model.inner_model.device #x.device

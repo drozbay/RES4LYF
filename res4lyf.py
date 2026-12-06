@@ -6,11 +6,9 @@ import json
 import shutil
 import inspect
 import aiohttp
-import math
 import logging
 import contextvars
 import functools
-import comfy.model_sampling
 import comfy.samplers
 from aiohttp import web
 from server import PromptServer
@@ -73,16 +71,6 @@ logger.addHandler(_handler)
 logger.propagate = False  # Don't duplicate to root logger
 logger.setLevel(logging.INFO)
 
-using_RES4LYF_time_snr_shift = False
-original_time_snr_shift = comfy.model_sampling.time_snr_shift
-
-def time_snr_shift_RES4LYF(alpha, t):
-    if using_RES4LYF_time_snr_shift and get_config_value("updatedTimestepScaling", False):
-        out = math.exp(alpha) / (math.exp(alpha) + (1 / t - 1) ** 1.0)
-    else:
-        out = original_time_snr_shift(alpha, t)
-    return out
-
 display_sampler_category = False
 
 def get_display_sampler_category():
@@ -99,14 +87,7 @@ async def update_settings(request):
         if setting:
             save_config_value(setting, value)
             
-            if setting == "updatedTimestepScaling":
-                global using_RES4LYF_time_snr_shift
-                using_RES4LYF_time_snr_shift = value
-                if ( using_RES4LYF_time_snr_shift is True ):
-                    RESplain("Using RES4LYF time SNR shift")
-                else:
-                    RESplain("Disabled RES4LYF time SNR shift")
-            elif setting == "displayCategory":
+            if setting == "displayCategory":
                 global display_sampler_category
                 display_sampler_category = value
                 if ( display_sampler_category is True ):
@@ -154,13 +135,6 @@ def init(check_imports=None):
     display_sampler_category = get_config_value("displayCategory", False)
     if ( display_sampler_category is True ):
         RESplain("Displaying sampler category", debug=True)
-
-    # Initialize using_RES4LYF_time_snr_shift from config (deprecated, disabled by default)
-    global using_RES4LYF_time_snr_shift
-    using_RES4LYF_time_snr_shift = get_config_value("updatedTimestepScaling", False)
-    if using_RES4LYF_time_snr_shift:
-        comfy.model_sampling.time_snr_shift = time_snr_shift_RES4LYF
-        RESplain("Using RES4LYF time SNR shift but this is deprecated and will be disabled at some completely unpredictable point in the future")
 
     return True
 

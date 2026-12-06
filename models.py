@@ -970,89 +970,8 @@ class ModelSamplingAdvanced:
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/model_shift"
 
-    def sigma_exponential(self, timestep):
-        return time_snr_shift_exponential(self.timestep_shift, timestep / self.multiplier)
-
-    def sigma_linear(self, timestep):
-        return time_snr_shift_linear(self.timestep_shift, timestep / self.multiplier)
-
     def main(self, model, scaling, shift):
-        m = model.clone()
-        
-        self.timestep_shift = shift
-        self.multiplier     = 1000
-        timesteps           = 1000
-        sampling_base       = None
-        
-        if isinstance(m.model.model_config, comfy.supported_models.Flux) or isinstance(m.model.model_config, comfy.supported_models.FluxSchnell) or isinstance(m.model.model_config, comfy.supported_models.Chroma):
-            self.multiplier = 1
-            timesteps = 10000
-            sampling_base = comfy.model_sampling.ModelSamplingFlux
-            sampling_type = comfy.model_sampling.CONST
-            
-        elif isinstance(m.model.model_config, comfy.supported_models.AuraFlow):
-            self.multiplier = 1
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-        
-        elif isinstance(m.model.model_config, comfy.supported_models.SD3):
-            self.multiplier = 1000
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-            
-        elif isinstance(m.model.model_config, comfy.supported_models.HiDream):
-            self.multiplier = 1000
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-            
-        elif isinstance(m.model.model_config, comfy.supported_models.HunyuanVideo):
-            self.multiplier = 1000
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-            
-        if isinstance(m.model.model_config, comfy.supported_models.WAN21_T2V) or isinstance(m.model.model_config, comfy.supported_models.WAN21_I2V):
-            self.multiplier = 1000
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-            
-        elif isinstance(m.model.model_config, comfy.supported_models.CosmosT2V) or isinstance(m.model.model_config, comfy.supported_models.CosmosI2V):
-            self.multiplier = 1
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingContinuousEDM
-            sampling_type = comfy.model_sampling.CONST
-
-        elif isinstance(m.model.model_config, comfy.supported_models.LTXV):
-            self.multiplier = 1000 # incorrect?
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingFlux
-            sampling_type = comfy.model_sampling.CONST
-            
-        if sampling_base is None:
-            raise ValueError("Model not supported by ModelSamplingAdvanced")
-
-        class ModelSamplingAdvanced(sampling_base, sampling_type):
-            pass
-
-        m.object_patches['model_sampling'] = m.model.model_sampling = ModelSamplingAdvanced(m.model.model_config)
-
-        m.model.model_sampling.__dict__['shift']      = self.timestep_shift
-        m.model.model_sampling.__dict__['multiplier'] = self.multiplier
-
-        s_range = torch.arange(1, timesteps + 1, 1).to(torch.float64)
-        if scaling == "exponential": 
-            ts = self.sigma_exponential((s_range / timesteps) * self.multiplier)
-        elif scaling == "linear": 
-            ts = self.sigma_linear((s_range / timesteps) * self.multiplier)
-
-        m.model.model_sampling.register_buffer('sigmas', ts)
-        m.object_patches['model_sampling'].sigmas = m.model.model_sampling.sigmas
-        
-        return (m,)
+        return (model_with_shift(model, scaling, shift),)
 
 
 
@@ -1074,17 +993,8 @@ class ModelSamplingAdvancedResolution:
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/model_shift"
 
-    def sigma_exponential(self, timestep):
-        return time_snr_shift_exponential(self.timestep_shift, timestep / self.multiplier)
-
-    def sigma_linear(self, timestep):
-        return time_snr_shift_linear(self.timestep_shift, timestep / self.multiplier)
-
     def main(self, model, scaling, max_shift, base_shift, latent_image):
-        m = model.clone()
-        
         height, width = latent_image['samples'].shape[-2:]
-        frames = latent_image['samples'].shape[-3] if latent_image['samples'].ndim == 5 else 1
         
         x1    = 256
         x2    = 4096
@@ -1092,77 +1002,50 @@ class ModelSamplingAdvancedResolution:
         b     = base_shift - mm * x1
         shift = (1 * width * height / (8 * 8 * 2 * 2)) * mm + b
         
-        self.timestep_shift = shift
-        self.multiplier     = 1000
-        timesteps           = 1000
-        
-        if isinstance(m.model.model_config, comfy.supported_models.Flux) or isinstance(m.model.model_config, comfy.supported_models.FluxSchnell) or isinstance(m.model.model_config, comfy.supported_models.Chroma):
-            self.multiplier = 1
-            timesteps = 10000
-            sampling_base = comfy.model_sampling.ModelSamplingFlux
-            sampling_type = comfy.model_sampling.CONST
-            
-        elif isinstance(m.model.model_config, comfy.supported_models.AuraFlow):
-            self.multiplier = 1
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-            
-        elif isinstance(m.model.model_config, comfy.supported_models.SD3):
-            self.multiplier = 1000
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-            
-        elif isinstance(m.model.model_config, comfy.supported_models.HiDream):
-            self.multiplier = 1000
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-            
-        elif isinstance(m.model.model_config, comfy.supported_models.HunyuanVideo):
-            self.multiplier = 1000
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-            
-        if isinstance(m.model.model_config, comfy.supported_models.WAN21_T2V) or isinstance(m.model.model_config, comfy.supported_models.WAN21_I2V):
-            self.multiplier = 1000
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingDiscreteFlow
-            sampling_type = comfy.model_sampling.CONST
-            
-        elif isinstance(m.model.model_config, comfy.supported_models.CosmosT2V) or isinstance(m.model.model_config, comfy.supported_models.CosmosI2V):
-            self.multiplier = 1
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingContinuousEDM
-            sampling_type = comfy.model_sampling.CONST
+        return (model_with_shift(model, scaling, shift),)
 
-        elif isinstance(m.model.model_config, comfy.supported_models.LTXV):
-            self.multiplier = 1000
-            timesteps = 1000
-            sampling_base = comfy.model_sampling.ModelSamplingFlux
-            sampling_type = comfy.model_sampling.CONST
 
-        class ModelSamplingAdvanced(sampling_base, sampling_type):
-            pass
 
-        m.object_patches['model_sampling'] = m.model.model_sampling = ModelSamplingAdvanced(m.model.model_config)
+def model_with_shift(model, scaling, shift):
+    m              = model.clone()
+    model_sampling = m.get_model_object("model_sampling")
 
-        m.model.model_sampling.__dict__['shift'] = self.timestep_shift
-        m.model.model_sampling.__dict__['multiplier'] = self.multiplier
+    if   isinstance(model_sampling, comfy.model_sampling.ModelSamplingFlux):
+        timestep_multiplier = 1
+    elif isinstance(model_sampling, comfy.model_sampling.ModelSamplingDiscreteFlow):
+        timestep_multiplier = model_sampling.multiplier
+    else:
+        raise ValueError("ModelSamplingAdvanced only works with flow models.")
 
-        s_range = torch.arange(1, timesteps + 1, 1).to(torch.float64)
-        if scaling == "exponential": 
-            ts = self.sigma_exponential((s_range / timesteps) * self.multiplier)
-        elif scaling == "linear": 
-            ts = self.sigma_linear((s_range / timesteps) * self.multiplier)
+    if scaling == "exponential":
+        shift_function = time_snr_shift_exponential
+    else:
+        shift_function = time_snr_shift_linear
 
-        m.model.model_sampling.register_buffer('sigmas', ts)
-        m.object_patches['model_sampling'].sigmas = m.model.model_sampling.sigmas
-        
-        return (m,)
-    
+    class ModelSamplingAdvanced(type(model_sampling)):
+        multiplier = timestep_multiplier
+
+        def sigma(self, timestep):
+            return shift_function(self.shift, timestep / self.multiplier)
+
+        def percent_to_sigma(self, percent):
+            if percent <= 0.0:
+                return 1.0
+            if percent >= 1.0:
+                return 0.0
+            return shift_function(self.shift, 1.0 - percent)
+
+    timesteps                 = len(model_sampling.sigmas)
+    model_sampling            = ModelSamplingAdvanced(m.model.model_config)
+    model_sampling.shift      = shift
+    model_sampling.multiplier = timestep_multiplier
+
+    s_range = torch.arange(1, timesteps + 1, 1).to(torch.float64)
+    model_sampling.register_buffer('sigmas', model_sampling.sigma((s_range / timesteps) * timestep_multiplier))
+
+    m.add_object_patch("model_sampling", model_sampling)
+    return m
+
 # Code adapted from https://github.com/comfyanonymous/ComfyUI/
 class UNetSave:
     def __init__(self):
