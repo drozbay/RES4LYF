@@ -988,21 +988,39 @@ class ModelSamplingAdvancedResolution:
                 }
                 }
     
-    RETURN_TYPES = ("MODEL",)
-    RETURN_NAMES = ("model",)
+    RETURN_TYPES = ("MODEL", "FLOAT",)
+    RETURN_NAMES = ("model", "shift",)
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/model_shift"
 
     def main(self, model, scaling, max_shift, base_shift, latent_image):
-        height, width = latent_image['samples'].shape[-2:]
+        height, width             = latent_image['samples'].shape[-2:]
+        patch_height, patch_width = patch_size_of(model)
+        patches_per_frame         = (height * width) / (patch_height * patch_width)
         
         x1    = 256
         x2    = 4096
         mm    = (max_shift - base_shift) / (x2 - x1)
         b     = base_shift - mm * x1
-        shift = (1 * width * height / (8 * 8 * 2 * 2)) * mm + b
+        shift = patches_per_frame * mm + b
         
-        return (model_with_shift(model, scaling, shift),)
+        return (model_with_shift(model, scaling, shift), shift,)
+
+
+
+def patch_size_of(model):
+    diffusion_model = model.get_model_object("diffusion_model")
+
+    if   hasattr(diffusion_model, "patch_size"):
+        patch_size = diffusion_model.patch_size
+    elif hasattr(diffusion_model, "patchifier"):
+        patch_size = diffusion_model.patchifier.patch_size
+    else:
+        raise ValueError("ModelSamplingAdvancedResolution cannot tell the patch size of this model.")
+
+    if isinstance(patch_size, int):
+        return patch_size, patch_size
+    return patch_size[-2], patch_size[-1]
 
 
 
