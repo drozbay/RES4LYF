@@ -1026,6 +1026,9 @@ class LatentGuide:
         if y0_cossim_inv >= self.guide_bkg_cossim_cutoff_:
             lgw_mask_inv *= 0
 
+        y0     = y0    .expand_as(data_for_cossim)
+        y0_inv = y0_inv.expand_as(data_for_cossim)
+
         return y0, y0_inv, lgw_mask, lgw_mask_inv
 
 
@@ -2157,7 +2160,8 @@ class LatentGuide:
                             channelwise           : bool    = False
                             ):
         
-        avg, avg_inv = 0, 0
+        avg     = torch.zeros(x_0.shape[0], dtype=data_.dtype, device=data_.device)
+        avg_inv = torch.zeros(x_0.shape[0], dtype=data_.dtype, device=data_.device)
         lgw_mask_channels = lgw_mask.shape[1]
         lgw_mask_inv_channels = lgw_mask_inv.shape[1]
         
@@ -2166,16 +2170,16 @@ class LatentGuide:
                 c_ = c % (lgw_mask_channels if lgw_mask_channels > 1 else lgw_mask_inv_channels)
             else:
                 c_ = 0
-            avg     += torch.norm(lgw_mask    [b][c_] * data_[row][b][c]   -   lgw_mask    [b][c_] * y0    [b][c])
-            avg_inv += torch.norm(lgw_mask_inv[b][c_] * data_[row][b][c]   -   lgw_mask_inv[b][c_] * y0_inv[b][c])
+            avg    [b] += torch.norm(lgw_mask    [b][c_] * data_[row][b][c]   -   lgw_mask    [b][c_] * y0    [b][c])
+            avg_inv[b] += torch.norm(lgw_mask_inv[b][c_] * data_[row][b][c]   -   lgw_mask_inv[b][c_] * y0_inv[b][c])
             
         avg     /= x_0.shape[1]
         avg_inv /= x_0.shape[1]
         
         for b, c in itertools.product(range(x_0.shape[0]), range(x_0.shape[1])):
             if channelwise:
-                ratio     = torch.nan_to_num(torch.norm(lgw_mask    [b][c_] * data_[row][b][c] - lgw_mask    [b][c_] * y0    [b][c])   /   avg,     0)
-                ratio_inv = torch.nan_to_num(torch.norm(lgw_mask_inv[b][c_] * data_[row][b][c] - lgw_mask_inv[b][c_] * y0_inv[b][c])   /   avg_inv, 0)
+                ratio     = torch.nan_to_num(torch.norm(lgw_mask    [b][c_] * data_[row][b][c] - lgw_mask    [b][c_] * y0    [b][c])   /   avg    [b], 0)
+                ratio_inv = torch.nan_to_num(torch.norm(lgw_mask_inv[b][c_] * data_[row][b][c] - lgw_mask_inv[b][c_] * y0_inv[b][c])   /   avg_inv[b], 0)
             else:
                 ratio     = 1.
                 ratio_inv = 1.
