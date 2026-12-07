@@ -17,6 +17,7 @@ from nodes import MAX_RESOLUTION
 
 from .helper             import ExtraOptions, initialize_or_scale, extra_options_flag, get_extra_options_list, extract_cond_from_guider, get_torch_device
 from .latents            import latent_meancenter_channels, latent_stdize_channels, get_edge_mask, apply_to_state_info_tensors, rehash_latent_item_ids
+from .res4lyf            import RESplain
 from .sampling.noise_classes import NOISE_GENERATOR_NAMES, NOISE_GENERATOR_CLASSES, prepare_noise
 
 def fp_or(tensor1, tensor2):
@@ -251,10 +252,11 @@ class latent_to_raw_x:
     RETURN_NAMES = ("latent_raw_x",)
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/latents"
-    DESCRIPTION  = "Deprecated. Returns the latent unchanged."
+    DESCRIPTION  = "Deprecated. Returns the latent unchanged, so connect the latent directly."
     DEPRECATED   = True
 
     def main(self, latent,):
+        RESplain("Latent to RawX is deprecated. It returns the latent unchanged, so connect the latent directly.", level='warning')
         return (latent,)
 
 
@@ -419,6 +421,7 @@ class LatentUpscaleBy_state_info:
     FUNCTION = "op"
 
     CATEGORY = "latent"
+    DESCRIPTION = "Deprecated. Use ComfyUI's Upscale Latent By node."
     DEPRECATED = True
 
     @staticmethod
@@ -429,6 +432,7 @@ class LatentUpscaleBy_state_info:
         return tensor
     
     def op(self, samples, upscale_method, scale_by):
+        RESplain("Latent Upscale State Info is deprecated. Use ComfyUI's Upscale Latent By node.", level='warning')
         ref_shape = samples["samples"].shape
         samples_out = apply_to_state_info_tensors(samples, ref_shape, self._upscale_tensor, upscale_method, scale_by)
         return (rehash_latent_item_ids(samples_out),)
@@ -875,9 +879,11 @@ class Frame_Select_Latent_Raw:
     RETURN_NAMES = ("latent",)
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/latents"
+    DESCRIPTION  = "Deprecated. Use Frame Select Latent."
     DEPRECATED   = True
 
     def main(self, frames=None, select=0):
+        RESplain("Frame Select Latent Raw is deprecated. Use Frame Select Latent.", level='warning')
         frame = frames['samples'][:,:,select,:,:].clone().unsqueeze(dim=2)
         return ({"samples": frame},)
     
@@ -903,9 +909,11 @@ class Frames_Slice_Latent_Raw:
     RETURN_NAMES = ("latent",)
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/latents"
+    DESCRIPTION  = "Deprecated. Use Frames Slice Latent."
     DEPRECATED   = True
 
     def main(self, frames=None, start=0, stop=1):
+        RESplain("Frames Slice Latent Raw is deprecated. Use Frames Slice Latent.", level='warning')
         frames_slice = frames['samples'][:,:,start:stop,:,:].clone()
         return ({"samples": frames_slice},)
 

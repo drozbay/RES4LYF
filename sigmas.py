@@ -387,8 +387,11 @@ class sigmas_truncate:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use SplitSigmas with step one lower and take high_sigmas."
+    DEPRECATED = True
     
     def main(self, sigmas, sigmas_until):
+        RESplain("Sigmas Truncate is deprecated. Use SplitSigmas with step one lower and take high_sigmas.", level='warning')
         sigmas = sigmas.clone()
         return (sigmas[:sigmas_until],)
 
@@ -408,8 +411,11 @@ class sigmas_start:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use SplitSigmas at the same step and take low_sigmas."
+    DEPRECATED = True
     
     def main(self, sigmas, sigmas_until):
+        RESplain("Sigmas Start is deprecated. Use SplitSigmas at the same step and take low_sigmas.", level='warning')
         sigmas = sigmas.clone()
         return (sigmas[sigmas_until:],)
         
@@ -430,8 +436,11 @@ class sigmas_split:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use two SplitSigmas nodes."
+    DEPRECATED = True
     
     def main(self, sigmas, sigmas_start, sigmas_end):
+        RESplain("Sigmas Split is deprecated. Use two SplitSigmas nodes.", level='warning')
         sigmas = sigmas.clone()
         return (sigmas[sigmas_start:sigmas_end],)
 
@@ -454,8 +463,11 @@ class sigmas_pad:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Append with count 1."
+    DEPRECATED = True
     
     def main(self, sigmas, value):
+        RESplain("Sigmas Pad is deprecated. Use Sigmas Append with count 1.", level='warning')
         sigmas = sigmas.clone()
         return (torch.cat((sigmas, torch.tensor([value], dtype=sigmas.dtype))),)
     
@@ -735,8 +747,11 @@ class sigmas2_mult:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Mult with sigmas2 connected."
+    DEPRECATED = True
     
     def main(self, sigmas_1, sigmas_2):
+        RESplain("Sigmas2 Mult is deprecated. Use Sigmas Mult with sigmas2 connected.", level='warning')
         return (sigmas_1 * sigmas_2,)
 
 class sigmas2_add:
@@ -3290,8 +3305,11 @@ class sigmas_gaussian_cdf:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Gaussian with operation cdf."
+    DEPRECATED = True
     
     def main(self, sigmas, mu, sigma, normalize_output):
+        RESplain("Sigmas GaussianCDF is deprecated. Use Sigmas Gaussian with operation cdf.", level='warning')
         # Apply Gaussian CDF transformation
         result = 0.5 * (1 + torch.erf((sigmas - mu) / (sigma * math.sqrt(2))))
         

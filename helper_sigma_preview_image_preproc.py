@@ -615,6 +615,7 @@ class LatentUpscaleWithVAE:
     RETURN_NAMES = ("latent",)
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/latents"
+    DESCRIPTION  = "Deprecated. Use ComfyUI's VAE Decode, Upscale Image and VAE Encode nodes."
     DEPRECATED   = True
 
     def main(self,
@@ -628,6 +629,7 @@ class LatentUpscaleWithVAE:
             multiple_of     = 0,
             keep_proportion = False,
             ):
+        RESplain("LatentUpscaleWithVAE is deprecated. Use ComfyUI's VAE Decode, Upscale Image and VAE Encode nodes.", level='warning')
         
         ratio = 8 # latent compression factor
         
