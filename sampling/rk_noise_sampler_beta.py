@@ -306,7 +306,8 @@ class RK_NoiseSampler:
         VARIANCE_PRESERVING = VP_OVERRIDE if VP_OVERRIDE is not None else self.VARIANCE_PRESERVING
 
         if sigma_down is None and sigma_up is not None and sigma_up >= sigma_next:
-            RESplain(f"Maximum SDE noise level reached at eta {float(eta):g}: the amount of SDE noise is capped.", level='debug', once=True)
+            if sigma_up > sigma_next:
+                RESplain(f"Maximum SDE noise level reached at eta {float(eta):g}: the amount of SDE noise is capped.", level='debug', once=True)
             if eta >= 1:
                 sigma_up = sigma_next * 0.9999 #avoid sqrt(neg_num) later 
             else:
