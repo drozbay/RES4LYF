@@ -357,54 +357,6 @@ class sigmas_concatenate:
         RESplain("Sigmas Concat is deprecated. Use Sigmas Edit with operation concat.", level='warning')
         return (torch.cat((sigmas_1, sigmas_2.to(sigmas_1))),)
 
-class sigmas_truncate:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "sigmas_until": ("INT", {"default": 10, "min": 0,"max": 1000,"step": 1}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation truncate."
-    DEPRECATED = True
-    
-    def main(self, sigmas, sigmas_until):
-        RESplain("Sigmas Truncate is deprecated. Use Sigmas Edit with operation truncate.", level='warning')
-        sigmas = sigmas.clone()
-        return (sigmas[:sigmas_until],)
-
-class sigmas_start:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "sigmas_until": ("INT", {"default": 10, "min": 0,"max": 1000,"step": 1}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation start."
-    DEPRECATED = True
-    
-    def main(self, sigmas, sigmas_until):
-        RESplain("Sigmas Start is deprecated. Use Sigmas Edit with operation start.", level='warning')
-        sigmas = sigmas.clone()
-        return (sigmas[sigmas_until:],)
-        
 class sigmas_split:
     def __init__(self):
         pass
@@ -457,29 +409,6 @@ class sigmas_pad:
         sigmas = sigmas.clone()
         return (torch.cat((sigmas, torch.tensor([value], dtype=sigmas.dtype))),)
     
-class sigmas_unpad:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation unpad."
-    DEPRECATED = True
-    
-    def main(self, sigmas):
-        RESplain("Sigmas Unpad is deprecated. Use Sigmas Edit with operation unpad.", level='warning')
-        sigmas = sigmas.clone()
-        return (sigmas[:-1],)
-
 class sigmas_set_floor:
     def __init__(self):
         pass
@@ -531,31 +460,6 @@ class sigmas_delete_below_floor:
         RESplain("Sigmas DeleteBelowFloor is deprecated. Use Sigmas Edit with operation delete below floor.", level='warning')
         sigmas = sigmas.clone()
         return (sigmas[sigmas >= floor],)    
-
-class sigmas_delete_consecutive_duplicates:
-    def __init__(self):
-        pass
-
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas_1": ("SIGMAS", {"forceInput": True})
-            }
-        }
-
-    RETURN_TYPES = ("SIGMAS",)
-    FUNCTION = "delete_consecutive_duplicates"
-
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation delete duplicates."
-    DEPRECATED = True
-
-    def delete_consecutive_duplicates(self, sigmas_1):
-        RESplain("Sigmas DeleteDuplicates is deprecated. Use Sigmas Edit with operation delete duplicates.", level='warning')
-        mask = sigmas_1[:-1] != sigmas_1[1:]
-        mask = torch.cat((mask, torch.tensor([True])))
-        return (sigmas_1[mask],) 
 
 class sigmas_cleanup:
     def __init__(self):
@@ -683,51 +587,6 @@ class sigmas_add:
     def main(self, sigmas, addend):
         RESplain("Sigmas Add is deprecated. Use Sigmas Math with operation add.", level='warning')
         return (sigmas + addend,)
-
-class sigmas_power:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "power": ("FLOAT", {"default": 1, "min": -100,"max": 100,"step": 0.01})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation power."
-    DEPRECATED = True
-    
-    def main(self, sigmas, power):
-        RESplain("Sigmas Power is deprecated. Use Sigmas Math with operation power.", level='warning')
-        return (sigmas ** power,)
-
-class sigmas_abs:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation abs."
-    DEPRECATED = True
-    
-    def main(self, sigmas):
-        RESplain("Sigmas Abs is deprecated. Use Sigmas Math with operation abs.", level='warning')
-        return (abs(sigmas),)
 
 class sigmas2_mult:
     def __init__(self):

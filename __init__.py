@@ -238,25 +238,19 @@ NODE_CLASS_MAPPINGS = {
     "Sigmas Noise Inversion"              : sigmas.sigmas_noise_inversion,
 
     "Sigmas Variance Floor"               : sigmas.sigmas_variance_floor,
-    "Sigmas Truncate"                     : sigmas.sigmas_truncate,
-    "Sigmas Start"                        : sigmas.sigmas_start,
     "Sigmas Split"                        : sigmas.sigmas_split,
     "Sigmas Split Value"                  : sigmas.sigmas_split_value,
     "Sigmas Concat"                       : sigmas.sigmas_concatenate,
     "Sigmas Pad"                          : sigmas.sigmas_pad,
-    "Sigmas Unpad"                        : sigmas.sigmas_unpad,
     
     "Sigmas SetFloor"                     : sigmas.sigmas_set_floor,
     "Sigmas DeleteBelowFloor"             : sigmas.sigmas_delete_below_floor,
-    "Sigmas DeleteDuplicates"             : sigmas.sigmas_delete_consecutive_duplicates,
     "Sigmas Cleanup"                      : sigmas.sigmas_cleanup,
     
     "Sigmas Mult"                         : sigmas.sigmas_mult,
     "Sigmas Modulus"                      : sigmas.sigmas_modulus,
     "Sigmas Quotient"                     : sigmas.sigmas_quotient,
     "Sigmas Add"                          : sigmas.sigmas_add,
-    "Sigmas Power"                        : sigmas.sigmas_power,
-    "Sigmas Abs"                          : sigmas.sigmas_abs,
     
     "Sigmas2 Mult"                        : sigmas.sigmas2_mult,
     "Sigmas2 Add"                         : sigmas.sigmas2_add,
