@@ -223,7 +223,6 @@ def sample_rk_beta(
         s_noises                      : Optional[Tensor]   = None,
         s_noises_substep              : Optional[Tensor]   = None,
         
-        momentums                     : Optional[Tensor]   = None,
 
         regional_conditioning_weights : Optional[Tensor]   = None,
         regional_conditioning_floors  : Optional[Tensor]   = None,

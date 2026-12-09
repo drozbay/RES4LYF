@@ -11,7 +11,6 @@ import math
 from types import SimpleNamespace
 
 
-from comfy.k_diffusion.sampling import get_sigmas_polyexponential, get_sigmas_karras
 import comfy.samplers
 import comfy.model_management
 
@@ -20,6 +19,7 @@ from typing import Optional, Callable, Tuple, Dict, Any, Union, TYPE_CHECKING, T
 
 from .res4lyf import RESplain
 from .helper  import get_res4lyf_scheduler_list
+from .sigmas_operations import resample_catmull_rom, change_pace
 
 
 def rescale_linear(input, input_min, input_max, output_min, output_max):
@@ -118,9 +118,13 @@ class sigmas_interpolate:
             "required": {
                 "sigmas_in": ("SIGMAS", {"forceInput": True}),
                 "output_length": ("INT", {"default": 0, "min": 0,"max": 10000,"step": 1}),
-                "mode": (["linear", "nearest", "polynomial", "exponential", "power", "model"],),
+                "mode": (["linear", "nearest", "polynomial", "exponential", "power", "model", "catmull-rom"],),
                 "order": ("INT", {"default": 8, "min": 1,"max": 64,"step": 1}),
                 "rescale_after": ("BOOLEAN", {"default": True, "tooltip": "Rescale the output to the original min/max range after interpolation."}),
+            },
+            "optional": {
+                "tension": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.01, "tooltip": "For the catmull-rom mode. 0 gives the roundest curve, 1 straight lines between the values."}),
+                "pace": (["even", "quadratic", "sigmoid", "exponential"], {"tooltip": "How fast the output moves through the list.\neven: the same speed throughout.\nquadratic: slow at the start.\nsigmoid: slow at both ends.\nexponential: slowest at the start, fastest at the end."}),
             }
         }
 
@@ -231,7 +235,7 @@ class sigmas_interpolate:
         return interpolated_sigma
 
 
-    def main(self, sigmas_in, output_length, mode, order, rescale_after=True):
+    def main(self, sigmas_in, output_length, mode, order, rescale_after=True, tension=0.5, pace="even"):
 
         self.order = order
 
@@ -252,8 +256,12 @@ class sigmas_interpolate:
         elif mode == "model":
             with torch.inference_mode(False):
                 interpolate = interpolate_sigma_schedule_model
+        elif mode == "catmull-rom":
+            interpolate = lambda sigmas, length: resample_catmull_rom(sigmas, length, tension)
 
         sigmas_interp = interpolate(sigmas_in, output_length)
+        if pace != "even":
+            sigmas_interp = change_pace(sigmas_interp, pace)
         if rescale_after:
             sigmas_interp = ((sigmas_interp - sigmas_interp.min()) * (start - end)) / (sigmas_interp.max() - sigmas_interp.min()) + end
         return (sigmas_interp,)
@@ -310,10 +318,11 @@ class sigmas_variance_floor:
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
     
-    DESCRIPTION = ("Process a sigma schedule so that any steps that are too large for variance-locked SDE sampling are replaced with the maximum permissible value."
-        "Will be very difficult to approach sigma = 0 due to the nature of the math, as steps become very small much below approximately sigma = 0.15 to 0.2.")
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation variance floor."
+    DEPRECATED = True
     
     def main(self, sigmas):
+        RESplain("Sigmas Variance Floor is deprecated. Use Sigmas Edit with operation variance floor.", level='warning')
         dtype = sigmas.dtype
         sigmas = sigmas.clone().to(sigmas.dtype)
         for i in range(len(sigmas) - 1):
@@ -368,8 +377,11 @@ class sigmas_concatenate:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation concat."
+    DEPRECATED = True
     
     def main(self, sigmas_1, sigmas_2):
+        RESplain("Sigmas Concat is deprecated. Use Sigmas Edit with operation concat.", level='warning')
         return (torch.cat((sigmas_1, sigmas_2.to(sigmas_1))),)
 
 class sigmas_truncate:
@@ -388,11 +400,11 @@ class sigmas_truncate:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use SplitSigmas with step one lower and take high_sigmas."
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation truncate."
     DEPRECATED = True
     
     def main(self, sigmas, sigmas_until):
-        RESplain("Sigmas Truncate is deprecated. Use SplitSigmas with step one lower and take high_sigmas.", level='warning')
+        RESplain("Sigmas Truncate is deprecated. Use Sigmas Edit with operation truncate.", level='warning')
         sigmas = sigmas.clone()
         return (sigmas[:sigmas_until],)
 
@@ -412,11 +424,11 @@ class sigmas_start:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use SplitSigmas at the same step and take low_sigmas."
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation start."
     DEPRECATED = True
     
     def main(self, sigmas, sigmas_until):
-        RESplain("Sigmas Start is deprecated. Use SplitSigmas at the same step and take low_sigmas.", level='warning')
+        RESplain("Sigmas Start is deprecated. Use Sigmas Edit with operation start.", level='warning')
         sigmas = sigmas.clone()
         return (sigmas[sigmas_until:],)
         
@@ -437,11 +449,11 @@ class sigmas_split:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use two SplitSigmas nodes."
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation split."
     DEPRECATED = True
     
     def main(self, sigmas, sigmas_start, sigmas_end):
-        RESplain("Sigmas Split is deprecated. Use two SplitSigmas nodes.", level='warning')
+        RESplain("Sigmas Split is deprecated. Use Sigmas Edit with operation split.", level='warning')
         sigmas = sigmas.clone()
         return (sigmas[sigmas_start:sigmas_end],)
 
@@ -464,11 +476,11 @@ class sigmas_pad:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Append with count 1."
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation append and count 1."
     DEPRECATED = True
     
     def main(self, sigmas, value):
-        RESplain("Sigmas Pad is deprecated. Use Sigmas Append with count 1.", level='warning')
+        RESplain("Sigmas Pad is deprecated. Use Sigmas Edit with operation append and count 1.", level='warning')
         sigmas = sigmas.clone()
         return (torch.cat((sigmas, torch.tensor([value], dtype=sigmas.dtype))),)
     
@@ -487,8 +499,11 @@ class sigmas_unpad:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation unpad."
+    DEPRECATED = True
     
     def main(self, sigmas):
+        RESplain("Sigmas Unpad is deprecated. Use Sigmas Edit with operation unpad.", level='warning')
         sigmas = sigmas.clone()
         return (sigmas[:-1],)
 
@@ -510,8 +525,11 @@ class sigmas_set_floor:
     FUNCTION = "set_floor"
 
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation set floor."
+    DEPRECATED = True
 
     def set_floor(self, sigmas, floor, new_floor):
+        RESplain("Sigmas SetFloor is deprecated. Use Sigmas Edit with operation set floor.", level='warning')
         sigmas = sigmas.clone()
         sigmas[sigmas <= floor] = new_floor
         return (sigmas,)    
@@ -533,8 +551,11 @@ class sigmas_delete_below_floor:
     FUNCTION = "delete_below_floor"
 
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation delete below floor."
+    DEPRECATED = True
 
     def delete_below_floor(self, sigmas, floor):
+        RESplain("Sigmas DeleteBelowFloor is deprecated. Use Sigmas Edit with operation delete below floor.", level='warning')
         sigmas = sigmas.clone()
         return (sigmas[sigmas >= floor],)    
 
@@ -554,8 +575,11 @@ class sigmas_delete_consecutive_duplicates:
     FUNCTION = "delete_consecutive_duplicates"
 
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation delete duplicates."
+    DEPRECATED = True
 
     def delete_consecutive_duplicates(self, sigmas_1):
+        RESplain("Sigmas DeleteDuplicates is deprecated. Use Sigmas Edit with operation delete duplicates.", level='warning')
         mask = sigmas_1[:-1] != sigmas_1[1:]
         mask = torch.cat((mask, torch.tensor([True])))
         return (sigmas_1[mask],) 
@@ -577,8 +601,11 @@ class sigmas_cleanup:
     FUNCTION = "cleanup"
 
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation cleanup."
+    DEPRECATED = True
 
     def cleanup(self, sigmas, sigmin):
+        RESplain("Sigmas Cleanup is deprecated. Use Sigmas Edit with operation cleanup.", level='warning')
         sigmas_culled = sigmas[sigmas >= sigmin]
     
         mask = sigmas_culled[:-1] != sigmas_culled[1:]
@@ -605,8 +632,11 @@ class sigmas_mult:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation multiply."
+    DEPRECATED = True
     
     def main(self, sigmas, multiplier, sigmas2=None):
+        RESplain("Sigmas Mult is deprecated. Use Sigmas Math with operation multiply.", level='warning')
         if sigmas2 is not None:
             return (sigmas * sigmas2 * multiplier,)
         else:
@@ -628,8 +658,11 @@ class sigmas_modulus:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation modulus."
+    DEPRECATED = True
     
     def main(self, sigmas, divisor):
+        RESplain("Sigmas Modulus is deprecated. Use Sigmas Math with operation modulus.", level='warning')
         return (sigmas % divisor,)
         
 class sigmas_quotient:
@@ -648,8 +681,11 @@ class sigmas_quotient:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation floor divide."
+    DEPRECATED = True
     
     def main(self, sigmas, divisor):
+        RESplain("Sigmas Quotient is deprecated. Use Sigmas Math with operation floor divide.", level='warning')
         return (sigmas // divisor,)
 
 class sigmas_add:
@@ -668,8 +704,11 @@ class sigmas_add:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation add."
+    DEPRECATED = True
     
     def main(self, sigmas, addend):
+        RESplain("Sigmas Add is deprecated. Use Sigmas Math with operation add.", level='warning')
         return (sigmas + addend,)
 
 class sigmas_power:
@@ -688,8 +727,11 @@ class sigmas_power:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation power."
+    DEPRECATED = True
     
     def main(self, sigmas, power):
+        RESplain("Sigmas Power is deprecated. Use Sigmas Math with operation power.", level='warning')
         return (sigmas ** power,)
 
 class sigmas_abs:
@@ -707,8 +749,11 @@ class sigmas_abs:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation abs."
+    DEPRECATED = True
     
     def main(self, sigmas):
+        RESplain("Sigmas Abs is deprecated. Use Sigmas Math with operation abs.", level='warning')
         return (abs(sigmas),)
 
 class sigmas2_mult:
@@ -727,11 +772,11 @@ class sigmas2_mult:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Mult with sigmas2 connected."
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation multiply and sigmas2 connected."
     DEPRECATED = True
     
     def main(self, sigmas_1, sigmas_2):
-        RESplain("Sigmas2 Mult is deprecated. Use Sigmas Mult with sigmas2 connected.", level='warning')
+        RESplain("Sigmas2 Mult is deprecated. Use Sigmas Math with operation multiply and sigmas2 connected.", level='warning')
         return (sigmas_1 * sigmas_2,)
 
 class sigmas2_add:
@@ -750,8 +795,11 @@ class sigmas2_add:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation add, addend 0 and sigmas2 connected."
+    DEPRECATED = True
     
     def main(self, sigmas_1, sigmas_2):
+        RESplain("Sigmas2 Add is deprecated. Use Sigmas Math with operation add, addend 0 and sigmas2 connected.", level='warning')
         return (sigmas_1 + sigmas_2,)
 
 class sigmas_rescale:
@@ -829,7 +877,10 @@ class sigmas_math1:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Formula."
+    DEPRECATED = True
     def main(self, start=0, stop=0, trim=0, a=None, b=None, c=None, x=1.0, y=1.0, z=1.0, f1="s", rescale=False, min1=1.0, max1=1.0):
+        RESplain("Sigmas Math1 is deprecated. Use Sigmas Formula.", level='warning')
         if stop == 0:
             t_lens = [len(tensor) for tensor in [a, b, c] if tensor is not None]
             t_len = stop = min(t_lens) if t_lens else 0
@@ -898,7 +949,10 @@ class sigmas_math3:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS","SIGMAS","SIGMAS")
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use one Sigmas Formula per output."
+    DEPRECATED = True
     def main(self, start=0, stop=0, trim=0, a=None, b=None, c=None, x=1.0, y=1.0, z=1.0, f1="s", f2="s", f3="s", rescale1=False, rescale2=False, rescale3=False, min1=1.0, max1=1.0, min2=1.0, max2=1.0, min3=1.0, max3=1.0):
+        RESplain("Sigmas Math3 is deprecated. Use one Sigmas Formula per output.", level='warning')
         if stop == 0:
             t_lens = [len(tensor) for tensor in [a, b, c] if tensor is not None]
             t_len = stop = min(t_lens) if t_lens else 0
@@ -938,101 +992,7 @@ class sigmas_math3:
         
         return s_out_1, s_out_2, s_out_3
 
-class sigmas_iteration_karras:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "steps_up": ("INT", {"default": 30, "min": 0,"max": 10000,"step": 1}),
-                "steps_down": ("INT", {"default": 30, "min": 0,"max": 10000,"step": 1}),
-                "rho_up": ("FLOAT", {"default": 3, "min": -10000,"max": 10000,"step": 0.01}),
-                "rho_down": ("FLOAT", {"default": 4, "min": -10000,"max": 10000,"step": 0.01}),
-                "s_min_start": ("FLOAT", {"default":0.0291675, "min": -10000,"max": 10000,"step": 0.01}),
-                "s_max": ("FLOAT", {"default": 2, "min": -10000,"max": 10000,"step": 0.01}),
-                "s_min_end": ("FLOAT", {"default": 0.0291675, "min": -10000,"max": 10000,"step": 0.01}),
-            },
-            "optional": {
-                "momentums": ("SIGMAS", {"forceInput": False}),
-                "sigmas": ("SIGMAS", {"forceInput": False}),             
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS","SIGMAS")
-    RETURN_NAMES = ("momentums","sigmas")
-    CATEGORY = "RES4LYF/schedulers"
-    
-    def main(self, steps_up, steps_down, rho_up, rho_down, s_min_start, s_max, s_min_end, sigmas=None, momentums=None):
-        s_up = get_sigmas_karras(steps_up, s_min_start, s_max, rho_up)
-        s_down = get_sigmas_karras(steps_down, s_min_end, s_max, rho_down) 
-        s_up = s_up[:-1]
-        s_down = s_down[:-1]  
-        s_up = torch.flip(s_up, dims=[0])
-        sigmas_new = torch.cat((s_up, s_down), dim=0)
-        momentums_new = torch.cat((s_up, -1*s_down), dim=0)
-        
-        if sigmas is not None:
-            sigmas = torch.cat([sigmas, sigmas_new])
-        else:
-            sigmas = sigmas_new
-            
-        if momentums is not None:
-            momentums = torch.cat([momentums, momentums_new])
-        else:
-            momentums = momentums_new
-        
-        return (momentums,sigmas) 
  
-class sigmas_iteration_polyexp:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "steps_up": ("INT", {"default": 30, "min": 0,"max": 10000,"step": 1}),
-                "steps_down": ("INT", {"default": 30, "min": 0,"max": 10000,"step": 1}),
-                "rho_up": ("FLOAT", {"default": 0.6, "min": -10000,"max": 10000,"step": 0.01}),
-                "rho_down": ("FLOAT", {"default": 0.8, "min": -10000,"max": 10000,"step": 0.01}),
-                "s_min_start": ("FLOAT", {"default":0.0291675, "min": -10000,"max": 10000,"step": 0.01}),
-                "s_max": ("FLOAT", {"default": 2, "min": -10000,"max": 10000,"step": 0.01}),
-                "s_min_end": ("FLOAT", {"default": 0.0291675, "min": -10000,"max": 10000,"step": 0.01}),
-            },
-            "optional": {
-                "momentums": ("SIGMAS", {"forceInput": False}),
-                "sigmas": ("SIGMAS", {"forceInput": False}),             
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS","SIGMAS")
-    RETURN_NAMES = ("momentums","sigmas")
-    CATEGORY = "RES4LYF/schedulers"
-    
-    def main(self, steps_up, steps_down, rho_up, rho_down, s_min_start, s_max, s_min_end, sigmas=None, momentums=None):
-        s_up = get_sigmas_polyexponential(steps_up, s_min_start, s_max, rho_up)
-        s_down = get_sigmas_polyexponential(steps_down, s_min_end, s_max, rho_down) 
-        s_up = s_up[:-1]
-        s_down = s_down[:-1]
-        s_up = torch.flip(s_up, dims=[0])
-        sigmas_new = torch.cat((s_up, s_down), dim=0)
-        momentums_new = torch.cat((s_up, -1*s_down), dim=0)
-
-        if sigmas is not None:
-            sigmas = torch.cat([sigmas, sigmas_new])
-        else:
-            sigmas = sigmas_new
-
-        if momentums is not None:
-            momentums = torch.cat([momentums, momentums_new])
-        else:
-            momentums = momentums_new
-
-        return (momentums,sigmas) 
 
 class tan_scheduler:
     def __init__(self):
@@ -1055,8 +1015,11 @@ class tan_scheduler:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/schedulers"
+    DESCRIPTION = "Deprecated. Use the new Tan Scheduler with curves one."
+    DEPRECATED = True
     
     def main(self, steps, slope, offset, start, end, sgm, pad):
+        RESplain("This Tan Scheduler is deprecated. Use the new Tan Scheduler with curves one.", level='warning')
         smax = ((2/pi)*atan(-slope*(0-offset))+1)/2
         smin = ((2/pi)*atan(-slope*((steps-1)-offset))+1)/2
 
@@ -1101,6 +1064,8 @@ class tan_scheduler_2stage:
     RETURN_TYPES = ("SIGMAS",)
     RETURN_NAMES = ("sigmas",)
     CATEGORY = "RES4LYF/schedulers"
+    DESCRIPTION = "Deprecated. Use Tan Scheduler with curves two, in steps."
+    DEPRECATED = True
 
     def get_tan_sigmas(self, steps, slope, pivot, start, end):
         smax = ((2/pi)*atan(-slope*(0-pivot))+1)/2
@@ -1114,6 +1079,7 @@ class tan_scheduler_2stage:
         return sigmas
 
     def main(self, steps, midpoint, start, middle, end, pivot_1, pivot_2, slope_1, slope_2, pad):
+        RESplain("Tan Scheduler 2 is deprecated. Use Tan Scheduler with curves two, in steps.", level='warning')
         steps += 2
         stage_2_len = steps - midpoint
         stage_1_len = steps - stage_2_len
@@ -1153,6 +1119,8 @@ class tan_scheduler_2stage_simple:
     RETURN_TYPES = ("SIGMAS",)
     RETURN_NAMES = ("sigmas",)
     CATEGORY = "RES4LYF/schedulers"
+    DESCRIPTION = "Deprecated. Use Tan Scheduler with curves two."
+    DEPRECATED = True
 
     def get_tan_sigmas(self, steps, slope, pivot, start, end):
         smax = ((2/pi)*atan(-slope*(0-pivot))+1)/2
@@ -1166,6 +1134,7 @@ class tan_scheduler_2stage_simple:
         return sigmas
 
     def main(self, steps, start=1.0, middle=0.5, end=0.0, pivot_1=0.6, pivot_2=0.6, slope_1=0.2, slope_2=0.2, pad=False, model_sampling=None):
+        RESplain("Tan Scheduler 2 Simple is deprecated. Use Tan Scheduler with curves two.", level='warning')
         steps += 2
 
         midpoint = int( (steps*pivot_1 + steps*pivot_2) / 2 )
@@ -1388,9 +1357,12 @@ class sigmas_sigmoid:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve sigmoid."
+    DEPRECATED = True
     
     def main(self, sigmas, variant, gain, offset, normalize_output):
         # Apply gain and offset
+        RESplain("Sigmas Sigmoid is deprecated. Use Sigmas Curve with curve sigmoid.", level='warning')
         x = gain * (sigmas + offset)
         
         if variant == "logistic":
@@ -1434,9 +1406,12 @@ class sigmas_easing:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve easing."
+    DEPRECATED = True
     
     def main(self, sigmas, easing_type, easing_mode, normalize_input, normalize_output, strength):
         # Normalize input to [0, 1] if requested
+        RESplain("Sigmas Easing is deprecated. Use Sigmas Curve with curve easing.", level='warning')
         if normalize_input:
             t = (sigmas - sigmas.min()) / (sigmas.max() - sigmas.min())
         else:
@@ -1609,9 +1584,12 @@ class sigmas_hyperbolic:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve hyperbolic."
+    DEPRECATED = True
     
     def main(self, sigmas, function, scale, normalize_output):
         # Apply scaling
+        RESplain("Sigmas Hyperbolic is deprecated. Use Sigmas Curve with curve hyperbolic.", level='warning')
         x = sigmas * scale
         
         if function == "sinh":
@@ -1655,9 +1633,12 @@ class sigmas_gaussian:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve gaussian."
+    DEPRECATED = True
     
     def main(self, sigmas, mean, std, operation, normalize_output):
         # Standardize values (z-score)
+        RESplain("Sigmas Gaussian is deprecated. Use Sigmas Curve with curve gaussian.", level='warning')
         z = (sigmas - sigmas.mean()) / sigmas.std()
         
         if operation == "pdf":
@@ -1705,9 +1686,12 @@ class sigmas_percentile:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve range and input_range percentiles."
+    DEPRECATED = True
     
     def main(self, sigmas, percentile_min, percentile_max, target_min, target_max, clip_outliers):
         # Convert to numpy for percentile computation
+        RESplain("Sigmas Percentile is deprecated. Use Sigmas Curve with curve range and input_range percentiles.", level='warning')
         sigmas_np = sigmas.cpu().numpy()
         
         # Compute percentiles
@@ -1746,9 +1730,12 @@ class sigmas_kernel_smooth:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve smooth."
+    DEPRECATED = True
     
     def main(self, sigmas, kernel, kernel_size, sigma):
         # Ensure kernel_size is odd
+        RESplain("Sigmas KernelSmooth is deprecated. Use Sigmas Curve with curve smooth.", level='warning')
         if kernel_size % 2 == 0:
             kernel_size += 1
             
@@ -1813,9 +1800,12 @@ class sigmas_quantile_norm:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation match values."
+    DEPRECATED = True
     
     def main(self, sigmas, target_distribution, num_quantiles, reference_sigmas=None):
         # Convert to numpy for processing
+        RESplain("Sigmas QuantileNorm is deprecated. Use Sigmas Math with operation match values.", level='warning')
         sigmas_np = sigmas.cpu().numpy()
         
         # Sort values
@@ -1891,8 +1881,11 @@ class sigmas_adaptive_step:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method adaptive step."
+    DEPRECATED = True
     
     def main(self, sigmas, adaptation_type, sensitivity, min_step, max_step, target_steps):
+        RESplain("Sigmas AdaptiveStep is deprecated. Use KormendiSigmas with method adaptive step.", level='warning')
         if len(sigmas) <= 1:
             return (sigmas,)
             
@@ -2012,9 +2005,12 @@ class sigmas_chaos:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use the new Sigmas Chaos."
+    DEPRECATED = True
     
     def main(self, sigmas, system, parameter, iterations, normalize_output, use_as_seed):
         # Normalize input to [0,1] for chaotic maps
+        RESplain("This Sigmas Chaos is deprecated. Use the new Sigmas Chaos.", level='warning')
         if use_as_seed:
             # Use input as initial seed
             x = (sigmas - sigmas.min()) / (sigmas.max() - sigmas.min())
@@ -2079,9 +2075,12 @@ class sigmas_reaction_diffusion:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method reaction diffusion."
+    DEPRECATED = True
     
     def main(self, sigmas, system, iterations, dt, param_a, param_b, diffusion_a, diffusion_b, normalize_output):
         # Initialize a and b based on sigmas
+        RESplain("Sigmas ReactionDiffusion is deprecated. Use KormendiSigmas with method reaction diffusion.", level='warning')
         a = (sigmas - sigmas.min()) / (sigmas.max() - sigmas.min())
         b = 1.0 - a
         
@@ -2156,9 +2155,12 @@ class sigmas_attractor:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method attractor."
+    DEPRECATED = True
     
     def main(self, sigmas, attractor, iterations, dt, component, normalize_output):
         # Initialize 3D state from sigmas
+        RESplain("Sigmas Attractor is deprecated. Use KormendiSigmas with method attractor.", level='warning')
         n = len(sigmas)
         
         # Normalize sigmas to a reasonable range for the attractor
@@ -2253,8 +2255,11 @@ class sigmas_catmull_rom:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Resample with mode catmull-rom."
+    DEPRECATED = True
     
     def main(self, sigmas, tension, points, boundary_condition):
+        RESplain("Sigmas CatmullRom is deprecated. Use Sigmas Resample with mode catmull-rom.", level='warning')
         n = len(sigmas)
         
         # Need at least 4 points for Catmull-Rom interpolation
@@ -2341,9 +2346,12 @@ class sigmas_lambert_w:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method lambert w."
+    DEPRECATED = True
     
     def main(self, sigmas, branch, scale, normalize_output, max_iterations):
         # Apply scaling
+        RESplain("Sigmas LambertW is deprecated. Use KormendiSigmas with method lambert w.", level='warning')
         x = sigmas * scale
         
         # Lambert W function (numerically approximated)
@@ -2427,9 +2435,12 @@ class sigmas_zeta_eta:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method zeta eta."
+    DEPRECATED = True
     
     def main(self, sigmas, function, offset, scale, normalize_output, approx_terms):
         # Apply offset and scaling
+        RESplain("Sigmas ZetaEta is deprecated. Use KormendiSigmas with method zeta eta.", level='warning')
         s = sigmas * scale + offset
         
         # Process based on function type
@@ -2528,9 +2539,12 @@ class sigmas_gamma_beta:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method gamma beta."
+    DEPRECATED = True
     
     def main(self, sigmas, function, offset, scale, parameter_a, parameter_b, normalize_output):
         # Apply offset and scaling
+        RESplain("Sigmas GammaBeta is deprecated. Use KormendiSigmas with method gamma beta.", level='warning')
         x = sigmas * scale + offset
         
         # Convert to numpy for special functions
@@ -2651,8 +2665,11 @@ class sigmas_lerp:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation lerp."
+    DEPRECATED = True
     
     def main(self, sigmas_a, sigmas_b, t, ensure_length):
+        RESplain("Sigmas Lerp is deprecated. Use Sigmas Math with operation lerp.", level='warning')
         if ensure_length and len(sigmas_a) != len(sigmas_b):
             # Resize the smaller one to match the larger one
             if len(sigmas_a) < len(sigmas_b):
@@ -2688,9 +2705,12 @@ class sigmas_invlerp:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve range."
+    DEPRECATED = True
     
     def main(self, sigmas, min_value, max_value):
         # Clamp values to avoid division by zero
+        RESplain("Sigmas InvLerp is deprecated. Use Sigmas Curve with curve range.", level='warning')
         if min_value == max_value:
             max_value = min_value + 1e-5
             
@@ -2719,8 +2739,11 @@ class sigmas_arcsine:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve arcsine."
+    DEPRECATED = True
     
     def main(self, sigmas, normalize_input, scale_output, out_min, out_max):
+        RESplain("Sigmas ArcSine is deprecated. Use Sigmas Curve with curve arcsine.", level='warning')
         if normalize_input:
             sigmas = torch.clamp(sigmas, -1.0, 1.0)
         else:
@@ -2757,9 +2780,12 @@ class sigmas_linearsine:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve add a wave."
+    DEPRECATED = True
     
     def main(self, sigmas, amplitude, frequency, phase, linear_weight):
         # Create indices for the sine function
+        RESplain("Sigmas LinearSine is deprecated. Use Sigmas Curve with curve add a wave.", level='warning')
         indices = torch.linspace(0, 1, len(sigmas), device=sigmas.device)
         
         # Calculate sine component
@@ -2792,9 +2818,12 @@ class sigmas_append:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation append."
+    DEPRECATED = True
     
     def main(self, sigmas, value, count, additional_sigmas=None):
         # Create tensor of the value to append
+        RESplain("Sigmas Append is deprecated. Use Sigmas Edit with operation append.", level='warning')
         append_values = torch.full((count,), value, device=sigmas.device, dtype=sigmas.dtype)
         
         # Append the values
@@ -2825,8 +2854,11 @@ class sigmas_arctangent:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve arctangent."
+    DEPRECATED = True
     
     def main(self, sigmas, scale_output, out_min, out_max):
+        RESplain("Sigmas ArcTangent is deprecated. Use Sigmas Curve with curve arctangent.", level='warning')
         result = torch.atan(sigmas)
         
         if scale_output:
@@ -2854,11 +2886,11 @@ class sigmas_fmod:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Modulus."
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation modulus."
     DEPRECATED = True
     
     def main(self, sigmas, divisor):
-        RESplain("Sigmas Fmod is deprecated. Use Sigmas Modulus.", level='warning')
+        RESplain("Sigmas Fmod is deprecated. Use Sigmas Math with operation modulus.", level='warning')
         # Ensure divisor is not zero
         if divisor == 0:
             divisor = 0.0001
@@ -2886,9 +2918,12 @@ class sigmas_if:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation if."
+    DEPRECATED = True
     
     def main(self, condition_sigmas, true_sigmas, false_sigmas, threshold, comp_type):
         # Make sure we have values to compare
+        RESplain("Sigmas If is deprecated. Use Sigmas Math with operation if.", level='warning')
         max_length = max(len(condition_sigmas), len(true_sigmas), len(false_sigmas))
         
         # Extend all tensors to the maximum length using interpolation
@@ -2946,8 +2981,11 @@ class sigmas_logarithm2:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation log2."
+    DEPRECATED = True
     
     def main(self, sigmas, handle_negative, epsilon):
+        RESplain("Sigmas Logarithm2 is deprecated. Use Sigmas Math with operation log2.", level='warning')
         if handle_negative:
             # For negative values, compute -log2(-x) and negate the result
             mask_negative = sigmas < 0
@@ -2986,9 +3024,12 @@ class sigmas_smoothstep:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve smoothstep."
+    DEPRECATED = True
     
     def main(self, sigmas, edge0, edge1, mode):
         # Normalize the values to the range [0, 1]
+        RESplain("Sigmas SmoothStep is deprecated. Use Sigmas Curve with curve smoothstep.", level='warning')
         t = torch.clamp((sigmas - edge0) / (edge1 - edge0), 0.0, 1.0)
         
         if mode == "smoothstep":
@@ -3020,11 +3061,11 @@ class sigmas_squareroot:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Power with power 0.5."
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation power and power 0.5."
     DEPRECATED = True
     
     def main(self, sigmas, handle_negative):
-        RESplain("Sigmas SquareRoot is deprecated. Use Sigmas Power with power 0.5.", level='warning')
+        RESplain("Sigmas SquareRoot is deprecated. Use Sigmas Math with operation power and power 0.5.", level='warning')
         if handle_negative:
             # For negative values, compute sqrt(-x) and negate the result
             mask_negative = sigmas < 0
@@ -3063,11 +3104,11 @@ class sigmas_gaussian_cdf:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Gaussian with operation cdf."
+    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve gaussian and operation cdf."
     DEPRECATED = True
     
     def main(self, sigmas, mu, sigma, normalize_output):
-        RESplain("Sigmas GaussianCDF is deprecated. Use Sigmas Gaussian with operation cdf.", level='warning')
+        RESplain("Sigmas GaussianCDF is deprecated. Use Sigmas Curve with curve gaussian and operation cdf.", level='warning')
         # Apply Gaussian CDF transformation
         result = 0.5 * (1 + torch.erf((sigmas - mu) / (sigma * math.sqrt(2))))
         
@@ -3095,9 +3136,12 @@ class sigmas_collatz_iteration:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method collatz."
+    DEPRECATED = True
     
     def main(self, sigmas, iterations, scaling_factor, normalize_output):
         # Scale input to reasonable range for Collatz
+        RESplain("Sigmas CollatzIteration is deprecated. Use KormendiSigmas with method collatz.", level='warning')
         scaled_input = sigmas * scaling_factor
         
         # Apply Collatz iterations
@@ -3137,8 +3181,11 @@ class sigmas_conway_sequence:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method conway sequence."
+    DEPRECATED = True
     
     def main(self, steps, sequence_type, normalize_range, min_value, max_value):
+        RESplain("Sigmas ConwaySequence is deprecated. Use KormendiSigmas with method conway sequence.", level='warning')
         if sequence_type == "look_and_say":
             # Start with "1"
             s = "1"
@@ -3224,9 +3271,12 @@ class sigmas_gilbreath_sequence:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method gilbreath sequence."
+    DEPRECATED = True
     
     def main(self, steps, levels, normalize_range, min_value, max_value):
         # Generate first few prime numbers
+        RESplain("Sigmas GilbreathSequence is deprecated. Use KormendiSigmas with method gilbreath sequence.", level='warning')
         def sieve_of_eratosthenes(limit):
             sieve = [True] * (limit + 1)
             sieve[0] = sieve[1] = False
@@ -3286,9 +3336,12 @@ class sigmas_cnf_inverse:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Resample with its pace option."
+    DEPRECATED = True
     
     def main(self, sigmas, time_steps, flow_type, reverse):
         # Create normalized time steps
+        RESplain("Sigmas CNFInverse is deprecated. Use Sigmas Resample with its pace option.", level='warning')
         t = torch.linspace(0, 1, time_steps)
         
         # Apply CNF flow transformation
@@ -3346,9 +3399,12 @@ class sigmas_riemannian_flow:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method riemannian flow."
+    DEPRECATED = True
     
     def main(self, steps, metric_type, curvature, start_value, end_value):
         # Create parameter t in [0, 1]
+        RESplain("Sigmas RiemannianFlow is deprecated. Use KormendiSigmas with method riemannian flow.", level='warning')
         t = torch.linspace(0, 1, steps)
         
         # Apply different Riemannian metrics
@@ -3417,9 +3473,12 @@ class sigmas_persistent_homology:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use KormendiSigmas with method persistent homology."
+    DEPRECATED = True
     
     def main(self, steps, start_value, end_value, persistence_type, birth_density, death_density):
         # Basic filtration function (linear by default)
+        RESplain("Sigmas PersistentHomology is deprecated. Use KormendiSigmas with method persistent homology.", level='warning')
         t = torch.linspace(0, 1, steps)
         
         # Persistence diagram simulation

@@ -3,6 +3,10 @@ import os
 
 from . import loaders
 from . import sigmas
+from . import sigmas_operations
+from . import sigmas_formula
+from . import sigmas_makers
+from . import sigmas_kormendi
 from . import conditioning
 from . import images
 from . import models
@@ -264,8 +268,13 @@ NODE_CLASS_MAPPINGS = {
     "Sigmas Math1"                        : sigmas.sigmas_math1,
     "Sigmas Math3"                        : sigmas.sigmas_math3,
 
-    "Sigmas Iteration Karras"             : sigmas.sigmas_iteration_karras,
-    "Sigmas Iteration Polyexp"            : sigmas.sigmas_iteration_polyexp,
+    "SigmasMath"                          : sigmas_operations.SigmasMath,
+    "SigmasCurve"                         : sigmas_operations.SigmasCurve,
+    "SigmasEdit"                          : sigmas_operations.SigmasEdit,
+    "SigmasFormula"                       : sigmas_formula.SigmasFormula,
+    "KormendiSigmas"                      : sigmas_kormendi.KormendiSigmas,
+    "SigmasChaosV2"                       : sigmas_makers.SigmasChaosV2,
+    "TanSchedulerV2"                      : sigmas_makers.TanSchedulerV2,
 
     # New Sigma Nodes
     "Sigmas Lerp"                         : sigmas.sigmas_lerp,
@@ -365,7 +374,12 @@ NODE_CLASS_MAPPINGS = {
 
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    
+    "SigmasMath"                          : "Sigmas Math",
+    "SigmasCurve"                         : "Sigmas Curve",
+    "SigmasEdit"                          : "Sigmas Edit",
+    "SigmasFormula"                       : "Sigmas Formula",
+    "SigmasChaosV2"                       : "Sigmas Chaos",
+    "TanSchedulerV2"                      : "Tan Scheduler",
 }
 
 
