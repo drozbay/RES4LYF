@@ -8,6 +8,7 @@ import torch.nn.functional as F
 import torch.nn as nn
 import torch.optim as optim
 import math
+from types import SimpleNamespace
 
 
 from comfy.k_diffusion.sampling import get_sigmas_polyexponential, get_sigmas_karras
@@ -536,27 +537,6 @@ class sigmas_delete_below_floor:
     def delete_below_floor(self, sigmas, floor):
         sigmas = sigmas.clone()
         return (sigmas[sigmas >= floor],)    
-
-class sigmas_delete_value:
-    def __init__(self):
-        pass
-
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "value": ("FLOAT", {"default": 0.0, "min": -1000,"max": 1000,"step": 0.01})
-            }
-        }
-
-    RETURN_TYPES = ("SIGMAS",)
-    FUNCTION = "delete_value"
-
-    CATEGORY = "RES4LYF/sigmas"
-
-    def delete_value(self, sigmas, value):
-        return (sigmas[sigmas != value],) 
 
 class sigmas_delete_consecutive_duplicates:
     def __init__(self):
@@ -1295,88 +1275,41 @@ class ClownScheduler:
     FUNCTION     = "main"
     CATEGORY     = "RES4LYF/schedulers"
 
-    def create_callback(self, **kwargs):
-        def callback(model):
-            kwargs["model"] = model  
-            schedule, = self.prepare_schedule(**kwargs)
-            return schedule
-        return callback
+    SCHEDULERS_WITHOUT_MODEL = ("constant", "bong_tangent", "linear_quadratic")
 
-    def main(self,
-            model                        = None,
-            pad_start_value      : float = 1.0,
-            start_value          : float = 0.0,
-            end_value            : float = 1.0,
-            pad_end_value                = None,
-            denoise              : int   = 1.0,
-            scheduler                    = None,
-            scheduler_start_step : int   = 0,
-            scheduler_end_step   : int   = 30,
-            total_steps          : int   = 60,
-            flip_schedule                = False,
-            ) -> Tuple[Tensor]:
-        
-        if model is None:
-            callback = self.create_callback(pad_start_value = pad_start_value,
-                                            start_value     = start_value,
-                                            end_value       = end_value,
-                                            pad_end_value   = pad_end_value,
-                                            
-                                            scheduler       = scheduler,
-                                            start_step      = scheduler_start_step,
-                                            end_step        = scheduler_end_step,
-                                            flip_schedule   = flip_schedule,
-                                            )
+    def main(self, pad_start_value, start_value, end_value, pad_end_value, scheduler, scheduler_start_step, scheduler_end_step, total_steps, flip_schedule, model=None):
+        if scheduler_end_step == -1 and total_steps == -1:
+            raise ValueError("ClownScheduler: scheduler_end_step and total_steps cannot both be -1.")
+        if scheduler_end_step == -1:
+            scheduler_end_step = total_steps
+        if total_steps == -1:
+            total_steps = scheduler_end_step
+        scheduler_steps = scheduler_end_step - scheduler_start_step
+
+        if scheduler == "constant":
+            values = torch.linspace(start_value, end_value, scheduler_steps + 1)
         else:
-            default_device = comfy.model_management.get_torch_device()
-            default_dtype  = torch.float32 if default_device.type == "mps" else torch.float64
-
-            if scheduler_end_step == -1:
-                scheduler_total_steps = total_steps - scheduler_start_step
+            if model is not None:
+                shape = get_sigmas(model, scheduler, scheduler_steps, 1.0)
+            elif scheduler == "bong_tangent":
+                shape = bong_tangent_scheduler(None, scheduler_steps)
+            elif scheduler == "linear_quadratic":
+                # sigma_max only scales this schedule, and the rescale below removes any scale
+                unit_scale = SimpleNamespace(sigma_max=torch.tensor(1.0))
+                shape = comfy.samplers.linear_quadratic_schedule(unit_scale, scheduler_steps, threshold_noise=0.025, linear_steps=int(scheduler_steps * 0.5))
             else:
-                scheduler_total_steps = scheduler_end_step - scheduler_start_step
-            
-            if total_steps == -1:
-                total_steps = scheduler_start_step + scheduler_end_step
-            
-            end_pad_steps = total_steps - scheduler_end_step
-            
-            if scheduler != "constant":
-                values     = get_sigmas(model, scheduler, scheduler_total_steps, denoise).to(dtype=default_dtype, device=default_device) 
-                values     = ((values - values.min()) * (start_value - end_value))   /   (values.max() - values.min())   +   end_value
-            else:
-                values = torch.linspace(start_value, end_value, scheduler_total_steps, dtype=default_dtype, device=default_device)
-            
-            if flip_schedule:
-                values = torch.flip(values, dims=[0])
-            
-            prepend    = torch.full((scheduler_start_step,),  pad_start_value, dtype=default_dtype, device=default_device)
-            postpend   = torch.full((end_pad_steps,),         pad_end_value,   dtype=default_dtype, device=default_device)
-            
-            values     = torch.cat((prepend, values, postpend), dim=0)
+                raise ValueError(f"ClownScheduler: the {scheduler} scheduler needs a model connected. Without one, use {', '.join(self.SCHEDULERS_WITHOUT_MODEL)}.")
+            shape  = shape.to(dtype=torch.float32, device="cpu")
+            values = ((shape - shape.min()) * (start_value - end_value)) / (shape.max() - shape.min()) + end_value
 
-        #ositive[0][1]['callback_regional'] = callback
-        
+        if flip_schedule:
+            values = torch.flip(values, dims=[0])
+
+        prepend  = torch.full((scheduler_start_step,),               pad_start_value, dtype=torch.float32)
+        postpend = torch.full((total_steps - scheduler_end_step,),   pad_end_value,   dtype=torch.float32)
+        values   = torch.cat((prepend, values, postpend), dim=0)
+
         return (values,)
-
-
-
-    def prepare_schedule(self,
-                                model                    = None,
-                                pad_start_value  : float = 1.0,
-                                start_value      : float = 0.0,
-                                end_value        : float = 1.0,
-                                pad_end_value            = None,
-                                weight_scheduler         = None,
-                                start_step       : int   = 0,
-                                end_step         : int   = 30,
-                                flip_schedule            = False,
-                                ) -> Tuple[Tensor]:
-
-        default_device = comfy.model_management.get_torch_device()
-        default_dtype  = torch.float32 if default_device.type == "mps" else torch.float64
-
-        return (None,)
 
 
 
