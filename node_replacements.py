@@ -34,6 +34,21 @@ REPLACEMENTS = [
     to_option("Sigmas DeleteDuplicates", "SigmasEdit", "operation", "delete duplicates", old_sigmas_input="sigmas_1"),
     to_option("Sigmas Truncate",         "SigmasEdit", "operation", "truncate", widgets=["sigmas_until"]),
     to_option("Sigmas Start",            "SigmasEdit", "operation", "start", widgets=["sigmas_until"]),
+    to_option("Sigmas Variance Floor",   "SigmasEdit", "operation", "variance floor"),
+    to_option("Sigmas Split",            "SigmasEdit", "operation", "split", widgets=["sigmas_start", "sigmas_end"]),
+    to_option("Sigmas SetFloor",         "SigmasEdit", "operation", "set floor", widgets=["floor", "new_floor"]),
+    to_option("Sigmas DeleteBelowFloor", "SigmasEdit", "operation", "delete below floor", widgets=["floor"]),
+    to_option("Sigmas Cleanup",          "SigmasEdit", "operation", "cleanup", widgets=["sigmin"]),
+    to_option("Sigmas Modulus",          "SigmasMath", "operation", "modulus", widgets=["divisor"]),
+    to_option("Sigmas Quotient",         "SigmasMath", "operation", "floor divide", widgets=["divisor"]),
+    to_option("Sigmas Add",              "SigmasMath", "operation", "add", widgets=["addend"]),
+    to_option("Sigmas Logarithm2",       "SigmasMath", "operation", "log2", widgets=["handle_negative", "epsilon"]),
+    to_option("Sigmas Sigmoid",          "SigmasCurve", "curve", "sigmoid", widgets=["variant", "gain", "offset", "normalize_output"]),
+    to_option("Sigmas Easing",           "SigmasCurve", "curve", "easing", widgets=["easing_type", "easing_mode", "normalize_input", "normalize_output", "strength"]),
+    to_option("Sigmas ArcTangent",       "SigmasCurve", "curve", "arctangent", widgets=["scale_output", "out_min", "out_max"]),
+    to_option("Sigmas SmoothStep",       "SigmasCurve", "curve", "smoothstep", widgets=["edge0", "edge1", "mode"]),
+    to_option("Sigmas LinearSine",       "SigmasCurve", "curve", "add a wave", widgets=["amplitude", "frequency", "phase", "linear_weight"]),
+    to_option("Sigmas KernelSmooth",     "SigmasCurve", "curve", "smooth", widgets=["kernel", "kernel_size", "sigma"]),
 ]
 
 for replacement in REPLACEMENTS:
