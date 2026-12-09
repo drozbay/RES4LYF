@@ -2873,44 +2873,6 @@ class sigmas_append:
             
         return (result,)
 
-# ----- Sigma Arccosine -----
-class sigmas_arccosine:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "normalize_input": ("BOOLEAN", {"default": True}),
-                "scale_output": ("BOOLEAN", {"default": True}),
-                "out_min": ("FLOAT", {"default": 0.0, "min": -10000.0, "max": 10000.0, "step": 0.01}),
-                "out_max": ("FLOAT", {"default": 1.0, "min": -10000.0, "max": 10000.0, "step": 0.01})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    
-    def main(self, sigmas, normalize_input, scale_output, out_min, out_max):
-        if normalize_input:
-            sigmas = torch.clamp(sigmas, -1.0, 1.0)
-        else:
-            # Ensure values are in valid arccos domain
-            sigmas = torch.clamp(sigmas, -1.0, 1.0)
-            
-        result = torch.acos(sigmas)
-        
-        if scale_output:
-            # ArcCosine output is in range [0, π]
-            # Normalize to [0, 1] and then scale to [out_min, out_max]
-            result = result / math.pi
-            result = result * (out_max - out_min) + out_min
-            
-        return (result,)
-
 # ----- Sigma Arctangent -----
 class sigmas_arctangent:
     def __init__(self):
@@ -2942,83 +2904,6 @@ class sigmas_arctangent:
             
         return (result,)
 
-# ----- Sigma CrossProduct -----
-class sigmas_crossproduct:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas_a": ("SIGMAS", {"forceInput": True}),
-                "sigmas_b": ("SIGMAS", {"forceInput": True}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    
-    def main(self, sigmas_a, sigmas_b):
-        # Ensure we have at least 3 elements in each tensor
-        # If not, pad with zeros or truncate
-        if len(sigmas_a) < 3:
-            sigmas_a = torch.nn.functional.pad(sigmas_a, (0, 3 - len(sigmas_a)))
-        if len(sigmas_b) < 3:
-            sigmas_b = torch.nn.functional.pad(sigmas_b, (0, 3 - len(sigmas_b)))
-        
-        # Take the first 3 elements of each tensor
-        a = sigmas_a[:3]
-        b = sigmas_b[:3]
-        
-        # Compute cross product
-        c = torch.zeros(3, device=sigmas_a.device, dtype=sigmas_a.dtype)
-        c[0] = a[1] * b[2] - a[2] * b[1]
-        c[1] = a[2] * b[0] - a[0] * b[2]
-        c[2] = a[0] * b[1] - a[1] * b[0]
-        
-        return (c,)
-
-# ----- Sigma DotProduct -----
-class sigmas_dotproduct:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas_a": ("SIGMAS", {"forceInput": True}),
-                "sigmas_b": ("SIGMAS", {"forceInput": True}),
-                "normalize": ("BOOLEAN", {"default": False})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    
-    def main(self, sigmas_a, sigmas_b, normalize):
-        # Ensure equal lengths by taking the minimum
-        min_length = min(len(sigmas_a), len(sigmas_b))
-        a = sigmas_a[:min_length]
-        b = sigmas_b[:min_length]
-        
-        if normalize:
-            a_norm = torch.norm(a)
-            b_norm = torch.norm(b)
-            # Avoid division by zero
-            if a_norm > 0 and b_norm > 0:
-                a = a / a_norm
-                b = b / b_norm
-        
-        # Compute dot product
-        result = torch.sum(a * b)
-        
-        # Return as a single-element tensor
-        return (torch.tensor([result], device=sigmas_a.device, dtype=sigmas_a.dtype),)
-
 # ----- Sigma Fmod -----
 class sigmas_fmod:
     def __init__(self):
@@ -3036,35 +2921,16 @@ class sigmas_fmod:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Modulus."
+    DEPRECATED = True
     
     def main(self, sigmas, divisor):
+        RESplain("Sigmas Fmod is deprecated. Use Sigmas Modulus.", level='warning')
         # Ensure divisor is not zero
         if divisor == 0:
             divisor = 0.0001
             
         result = torch.fmod(sigmas, divisor)
-        return (result,)
-
-# ----- Sigma Frac -----
-class sigmas_frac:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    
-    def main(self, sigmas):
-        # Get the fractional part (x - floor(x))
-        result = sigmas - torch.floor(sigmas)
         return (result,)
 
 # ----- Sigma If -----
@@ -3221,8 +3087,11 @@ class sigmas_squareroot:
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Power with power 0.5."
+    DEPRECATED = True
     
     def main(self, sigmas, handle_negative):
+        RESplain("Sigmas SquareRoot is deprecated. Use Sigmas Power with power 0.5.", level='warning')
         if handle_negative:
             # For negative values, compute sqrt(-x) and negate the result
             mask_negative = sigmas < 0
@@ -3242,50 +3111,6 @@ class sigmas_squareroot:
             result = torch.sqrt(torch.clamp(sigmas, min=0))
             
         return (result,)
-
-# ----- Sigma TimeStep -----
-class sigmas_timestep:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "dt": ("FLOAT", {"default": 0.1, "min": 0.0001, "max": 10.0, "step": 0.01}),
-                "scaling": (["linear", "quadratic", "sqrt", "log"], {"default": "linear"}),
-                "decay": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.01})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    
-    def main(self, sigmas, dt, scaling, decay):
-        # Create time steps
-        timesteps = torch.arange(len(sigmas), device=sigmas.device, dtype=sigmas.dtype) * dt
-        
-        # Apply scaling
-        if scaling == "quadratic":
-            timesteps = timesteps ** 2
-        elif scaling == "sqrt":
-            timesteps = torch.sqrt(timesteps)
-        elif scaling == "log":
-            # Add small epsilon to avoid log(0)
-            timesteps = torch.log(timesteps + 1e-10)
-            
-        # Apply decay
-        if decay > 0:
-            decay_factor = torch.exp(-decay * timesteps)
-            timesteps = timesteps * decay_factor
-            
-        # Normalize to match the range of sigmas
-        timesteps = ((timesteps - timesteps.min()) / 
-                     (timesteps.max() - timesteps.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
-            
-        return (timesteps,)
 
 class sigmas_gaussian_cdf:
     def __init__(self):
@@ -3317,146 +3142,6 @@ class sigmas_gaussian_cdf:
         if normalize_output:
             result = ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
             
-        return (result,)
-
-class sigmas_stepwise_multirate:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "steps": ("INT", {"default": 30, "min": 1, "max": 1000, "step": 1}),
-                "rates": ("STRING", {"default": "1.0,0.5,0.25", "multiline": False}),
-                "boundaries": ("STRING", {"default": "0.3,0.7", "multiline": False}),
-                "start_value": ("FLOAT", {"default": 10.0, "min": 0.0, "max": 100.0, "step": 0.1}),
-                "end_value": ("FLOAT", {"default": 0.01, "min": 0.0, "max": 100.0, "step": 0.01}),
-                "pad_end": ("BOOLEAN", {"default": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    
-    def main(self, steps, rates, boundaries, start_value, end_value, pad_end):
-        # Parse rates and boundaries
-        rates_list = [float(r) for r in rates.split(',')]
-        if len(rates_list) < 1:
-            rates_list = [1.0]
-            
-        boundaries_list = [float(b) for b in boundaries.split(',')]
-        if len(boundaries_list) != len(rates_list) - 1:
-            # Create equal size segments if boundaries don't match rates
-            boundaries_list = [i / len(rates_list) for i in range(1, len(rates_list))]
-        
-        # Convert boundaries to step indices
-        boundary_indices = [int(b * steps) for b in boundaries_list]
-        
-        # Create steps array
-        result = torch.zeros(steps)
-        
-        # Fill segments with different rates
-        current_idx = 0
-        for i, rate in enumerate(rates_list):
-            next_idx = boundary_indices[i] if i < len(boundary_indices) else steps
-            segment_length = next_idx - current_idx
-            if segment_length <= 0:
-                continue
-                
-            segment_start = start_value if i == 0 else result[current_idx-1]
-            segment_end = end_value if i == len(rates_list) - 1 else start_value * (1 - boundaries_list[i])
-            
-            # Apply rate to the segment
-            t = torch.linspace(0, 1, segment_length)
-            segment = segment_start + (segment_end - segment_start) * (t ** rate)
-            
-            result[current_idx:next_idx] = segment
-            current_idx = next_idx
-        
-        # Add padding zero at the end if requested
-        if pad_end:
-            result = torch.cat([result, torch.tensor([0.0])])
-            
-        return (result,)
-
-class sigmas_harmonic_decay:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "steps": ("INT", {"default": 30, "min": 1, "max": 1000, "step": 1}),
-                "start_value": ("FLOAT", {"default": 10.0, "min": 0.0, "max": 100.0, "step": 0.1}),
-                "end_value": ("FLOAT", {"default": 0.01, "min": 0.0, "max": 100.0, "step": 0.01}),
-                "harmonic_offset": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 10.0, "step": 0.01}),
-                "decay_rate": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 10.0, "step": 0.1}),
-                "pad_end": ("BOOLEAN", {"default": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    
-    def main(self, steps, start_value, end_value, harmonic_offset, decay_rate, pad_end):
-        # Create harmonic series: 1/(n+offset)^rate
-        n = torch.arange(1, steps + 1, dtype=torch.float32)
-        harmonic_values = 1.0 / torch.pow(n + harmonic_offset, decay_rate)
-        
-        # Normalize to [0, 1]
-        normalized = (harmonic_values - harmonic_values.min()) / (harmonic_values.max() - harmonic_values.min())
-        
-        # Scale to [end_value, start_value] and reverse (higher values first)
-        result = start_value - (start_value - end_value) * normalized
-        result = torch.flip(result, [0])
-        
-        # Add padding zero at the end if requested
-        if pad_end:
-            result = torch.cat([result, torch.tensor([0.0])])
-            
-        return (result,)
-
-class sigmas_adaptive_noise_floor:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "min_noise_level": ("FLOAT", {"default": 0.01, "min": 0.0, "max": 1.0, "step": 0.001}),
-                "adaptation_factor": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.01}),
-                "window_size": ("INT", {"default": 3, "min": 1, "max": 10, "step": 1})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    
-    def main(self, sigmas, min_noise_level, adaptation_factor, window_size):
-        # Initialize result with original sigmas
-        result = sigmas.clone()
-        
-        # Apply adaptive noise floor
-        for i in range(window_size, len(sigmas)):
-            # Calculate local statistics in the window
-            window = sigmas[i-window_size:i]
-            local_mean = torch.mean(window)
-            local_var = torch.var(window)
-            
-            # Adapt the noise floor based on local statistics
-            adaptive_floor = min_noise_level + adaptation_factor * local_var / (local_mean + 1e-6)
-            
-            # Apply the floor if needed
-            if result[i] < adaptive_floor:
-                result[i] = adaptive_floor
-        
         return (result,)
 
 class sigmas_collatz_iteration:
