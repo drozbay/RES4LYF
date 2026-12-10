@@ -260,11 +260,7 @@ NODE_CLASS_MAPPINGS = {
 
     # New Sigma Nodes
     "Sigmas InvLerp"                      : sigmas.sigmas_invlerp,
-    "Sigmas ArcSine"                      : sigmas.sigmas_arcsine,
-    "Sigmas Fmod"                         : sigmas.sigmas_fmod,
     "Sigmas SquareRoot"                   : sigmas.sigmas_squareroot,
-    "Sigmas Hyperbolic"                   : sigmas.sigmas_hyperbolic,
-    "Sigmas Gaussian"                     : sigmas.sigmas_gaussian,
     "Sigmas Percentile"                   : sigmas.sigmas_percentile,
     "Sigmas QuantileNorm"                 : sigmas.sigmas_quantile_norm,
     "Sigmas AdaptiveStep"                 : sigmas.sigmas_adaptive_step,

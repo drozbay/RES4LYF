@@ -864,105 +864,7 @@ def get_sigmas(model, scheduler, steps, denoise, shift=0.0, lq_inflection_percen
 # Sigmoid Function
 # ----- Easing Function -----
 # -----  Hyperbolic Function -----
-class sigmas_hyperbolic:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "function": (["sinh", "cosh", "tanh", "asinh", "acosh", "atanh"], {"default": "tanh"}),
-                "scale": ("FLOAT", {"default": 1.0, "min": 0.01, "max": 10.0, "step": 0.01}),
-                "normalize_output": ("BOOLEAN", {"default": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve hyperbolic."
-    DEPRECATED = True
-    
-    def main(self, sigmas, function, scale, normalize_output):
-        # Apply scaling
-        RESplain("Sigmas Hyperbolic is deprecated. Use Sigmas Curve with curve hyperbolic.", level='warning')
-        x = sigmas * scale
-        
-        if function == "sinh":
-            result = torch.sinh(x)
-        elif function == "cosh":
-            result = torch.cosh(x)
-        elif function == "tanh":
-            result = torch.tanh(x)
-        elif function == "asinh":
-            result = torch.asinh(x)
-        elif function == "acosh":
-            # Domain of acosh is [1, inf)
-            result = torch.acosh(torch.clamp(x, min=1.0))
-        elif function == "atanh":
-            # Domain of atanh is (-1, 1)
-            result = torch.atanh(torch.clamp(x, min=-0.99, max=0.99))
-        
-        if normalize_output:
-            # Normalize to [min(sigmas), max(sigmas)]
-            result = ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
-            
-        return (result,)
-
 # ----- Gaussian Distribution Function -----
-class sigmas_gaussian:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "mean": ("FLOAT", {"default": 0.0, "min": -10.0, "max": 10.0, "step": 0.01}),
-                "std": ("FLOAT", {"default": 1.0, "min": 0.01, "max": 10.0, "step": 0.01}),
-                "operation": (["pdf", "cdf", "inverse_cdf", "transform", "modulate"], {"default": "transform"}),
-                "normalize_output": ("BOOLEAN", {"default": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve gaussian."
-    DEPRECATED = True
-    
-    def main(self, sigmas, mean, std, operation, normalize_output):
-        # Standardize values (z-score)
-        RESplain("Sigmas Gaussian is deprecated. Use Sigmas Curve with curve gaussian.", level='warning')
-        z = (sigmas - sigmas.mean()) / sigmas.std()
-        
-        if operation == "pdf":
-            # Probability density function
-            result = (1 / (std * math.sqrt(2 * math.pi))) * torch.exp(-0.5 * ((sigmas - mean) / std) ** 2)
-        elif operation == "cdf":
-            # Cumulative distribution function
-            result = 0.5 * (1 + torch.erf((sigmas - mean) / (std * math.sqrt(2))))
-        elif operation == "inverse_cdf":
-            # Inverse CDF (quantile function)
-            # First normalize to [0.01, 0.99] to avoid numerical issues
-            normalized = ((sigmas - sigmas.min()) / (sigmas.max() - sigmas.min())) * 0.98 + 0.01
-            result = mean + std * torch.sqrt(2) * torch.erfinv(2 * normalized - 1)
-        elif operation == "transform":
-            # Transform to Gaussian distribution with specified mean and std
-            result = z * std + mean
-        elif operation == "modulate":
-            # Modulate with a Gaussian curve centered at mean
-            result = sigmas * torch.exp(-0.5 * ((sigmas - mean) / std) ** 2)
-        
-        if normalize_output:
-            # Normalize to [min(sigmas), max(sigmas)]
-            result = ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
-            
-        return (result,)
-
 # ----- Percentile Function -----
 class sigmas_percentile:
     def __init__(self):
@@ -1911,78 +1813,10 @@ class sigmas_invlerp:
         return (normalized,)
 
 # ----- Sigma ArcSine -----
-class sigmas_arcsine:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "normalize_input": ("BOOLEAN", {"default": True}),
-                "scale_output": ("BOOLEAN", {"default": True}),
-                "out_min": ("FLOAT", {"default": 0.0, "min": -10000.0, "max": 10000.0, "step": 0.01}),
-                "out_max": ("FLOAT", {"default": 1.0, "min": -10000.0, "max": 10000.0, "step": 0.01})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve arcsine."
-    DEPRECATED = True
-    
-    def main(self, sigmas, normalize_input, scale_output, out_min, out_max):
-        RESplain("Sigmas ArcSine is deprecated. Use Sigmas Curve with curve arcsine.", level='warning')
-        if normalize_input:
-            sigmas = torch.clamp(sigmas, -1.0, 1.0)
-        else:
-            # Ensure values are in valid arcsin domain
-            sigmas = torch.clamp(sigmas, -1.0, 1.0)
-            
-        result = torch.asin(sigmas)
-        
-        if scale_output:
-            # ArcSine output is in range [-π/2, π/2]
-            # Normalize to [0, 1] and then scale to [out_min, out_max]
-            result = (result + math.pi/2) / math.pi
-            result = result * (out_max - out_min) + out_min
-            
-        return (result,)
-
 # ----- Sigma LinearSine -----
 # ----- Sigmas Append -----
 # ----- Sigma Arctangent -----
 # ----- Sigma Fmod -----
-class sigmas_fmod:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "divisor": ("FLOAT", {"default": 1.0, "min": 0.0001, "max": 10000.0, "step": 0.01})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation modulus."
-    DEPRECATED = True
-    
-    def main(self, sigmas, divisor):
-        RESplain("Sigmas Fmod is deprecated. Use Sigmas Math with operation modulus.", level='warning')
-        # Ensure divisor is not zero
-        if divisor == 0:
-            divisor = 0.0001
-            
-        result = torch.fmod(sigmas, divisor)
-        return (result,)
-
 # ----- Sigma If -----
 # ----- Sigma Logarithm2 -----
 # ----- Sigma SmoothStep -----

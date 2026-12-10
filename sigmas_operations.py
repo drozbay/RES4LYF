@@ -405,6 +405,8 @@ def curve_hyperbolic(sigmas, function, scale, normalize_output):
         result = torch.tanh(x)
     elif function == "asinh":
         result = torch.asinh(x)
+    elif function == "acosh":
+        result = torch.acosh(torch.clamp(x, min=1.0))
     else:
         result = torch.atanh(torch.clamp(x, min=-0.99, max=0.99))
 
@@ -421,6 +423,8 @@ def curve_gaussian(sigmas, operation, mean, std, normalize_output):
     elif operation == "inverse_cdf":
         probability = ((sigmas - sigmas.min()) / (sigmas.max() - sigmas.min())) * 0.98 + 0.01
         result = mean + std * math.sqrt(2) * torch.erfinv(2 * probability - 1)
+    elif operation == "transform":
+        result = (sigmas - sigmas.mean()) / sigmas.std() * std + mean
     else:
         result = sigmas * torch.exp(-0.5 * ((sigmas - mean) / std) ** 2)
 
@@ -553,13 +557,13 @@ class SigmasCurve(io.ComfyNode):
                             io.Float.Input("strength", default=1.0, min=0.1, max=10.0, step=0.1, tooltip="Power applied before the easing curve."),
                         ]),
                         io.DynamicCombo.Option("hyperbolic", [
-                            io.Combo.Input("function", options=["sinh", "cosh", "tanh", "asinh", "atanh"], default="tanh"),
+                            io.Combo.Input("function", options=["sinh", "cosh", "tanh", "asinh", "acosh", "atanh"], default="tanh"),
                             io.Float.Input("scale", default=1.0, min=0.01, max=10.0, step=0.01, tooltip="Multiplies each value before the function."),
                             io.Boolean.Input("normalize_output", default=True, tooltip=NORMALIZE_OUTPUT_TOOLTIP),
                         ]),
                         io.DynamicCombo.Option("gaussian", [
-                            io.Combo.Input("operation", options=["pdf", "cdf", "inverse_cdf", "modulate"], default="pdf",
-                                           tooltip="pdf: height of the bell curve at each value.\ncdf: area under the bell curve up to each value.\ninverse_cdf: the value below which that share of the bell curve lies.\nmodulate: each value times the bell curve at that value."),
+                            io.Combo.Input("operation", options=["pdf", "cdf", "inverse_cdf", "modulate", "transform"], default="pdf",
+                                           tooltip="pdf: height of the bell curve at each value.\ncdf: area under the bell curve up to each value.\ninverse_cdf: the value below which that share of the bell curve lies.\nmodulate: each value times the bell curve at that value.\ntransform: moves the list to the given mean and std."),
                             io.Float.Input("mean", default=0.0, min=-10.0, max=10.0, step=0.01, tooltip="Centre of the bell curve."),
                             io.Float.Input("std", default=1.0, min=0.01, max=10.0, step=0.01, tooltip="Width of the bell curve."),
                             io.Boolean.Input("normalize_output", default=True, tooltip=NORMALIZE_OUTPUT_TOOLTIP),

@@ -2,9 +2,10 @@ from comfy_api.latest import io
 from server import PromptServer
 
 
-def to_option(old_node_id, new_node_id, selector, option, widgets=(), old_sigmas_input="sigmas", more_lists=(), renamed=None, constants=None):
+def to_option(old_node_id, new_node_id, selector, option, widgets=(), old_sigmas_input="sigmas", more_lists=(), renamed=None, constants=None, dropped=()):
     """An old sigmas node that became one dropdown option of a new node. Its widgets and further list inputs keep
-    their names unless renamed gives a new one, and constants sets option widgets the old node did not have."""
+    their names unless renamed gives a new one, constants sets option widgets the old node did not have, and
+    dropped names old widgets the option does not have."""
     renamed = renamed or {}
     constants = constants or {}
     input_mapping = [
@@ -12,7 +13,8 @@ def to_option(old_node_id, new_node_id, selector, option, widgets=(), old_sigmas
         {"new_id": selector, "set_value": option},
     ]
     for name in [*more_lists, *widgets]:
-        input_mapping.append({"new_id": f"{selector}.{renamed.get(name, name)}", "old_id": name})
+        if name not in dropped:
+            input_mapping.append({"new_id": f"{selector}.{renamed.get(name, name)}", "old_id": name})
     for name, value in constants.items():
         input_mapping.append({"new_id": f"{selector}.{name}", "set_value": value})
 
@@ -61,6 +63,10 @@ REPLACEMENTS = [
     to_option("Sigmas If",               "SigmasMath", "operation", "if", widgets=["threshold", "comp_type"], old_sigmas_input="condition_sigmas", more_lists=["true_sigmas", "false_sigmas"]),
     to_option("Sigmas2 Mult",            "SigmasMath", "operation", "multiply", old_sigmas_input="sigmas_1", more_lists=["sigmas_2"], renamed={"sigmas_2": "sigmas2"}, constants={"multiplier": 1.0}),
     to_option("Sigmas2 Add",             "SigmasMath", "operation", "add", old_sigmas_input="sigmas_1", more_lists=["sigmas_2"], renamed={"sigmas_2": "sigmas2"}, constants={"addend": 0.0}),
+    to_option("Sigmas Fmod",             "SigmasMath", "operation", "modulus", widgets=["divisor"]),
+    to_option("Sigmas ArcSine",          "SigmasCurve", "curve", "arcsine", widgets=["normalize_input", "scale_output", "out_min", "out_max"], dropped=["normalize_input"]),
+    to_option("Sigmas Hyperbolic",       "SigmasCurve", "curve", "hyperbolic", widgets=["function", "scale", "normalize_output"]),
+    to_option("Sigmas Gaussian",         "SigmasCurve", "curve", "gaussian", widgets=["mean", "std", "operation", "normalize_output"]),
 ]
 
 for replacement in REPLACEMENTS:
