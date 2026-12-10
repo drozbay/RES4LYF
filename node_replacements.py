@@ -2,14 +2,19 @@ from comfy_api.latest import io
 from server import PromptServer
 
 
-def to_option(old_node_id, new_node_id, selector, option, widgets=(), old_sigmas_input="sigmas"):
-    """An old sigmas node that became one dropdown option of a new node, its widgets keeping their names."""
+def to_option(old_node_id, new_node_id, selector, option, widgets=(), old_sigmas_input="sigmas", more_lists=(), renamed=None, constants=None):
+    """An old sigmas node that became one dropdown option of a new node. Its widgets and further list inputs keep
+    their names unless renamed gives a new one, and constants sets option widgets the old node did not have."""
+    renamed = renamed or {}
+    constants = constants or {}
     input_mapping = [
         {"new_id": "sigmas", "old_id": old_sigmas_input},
         {"new_id": selector, "set_value": option},
     ]
-    for widget in widgets:
-        input_mapping.append({"new_id": f"{selector}.{widget}", "old_id": widget})
+    for name in [*more_lists, *widgets]:
+        input_mapping.append({"new_id": f"{selector}.{renamed.get(name, name)}", "old_id": name})
+    for name, value in constants.items():
+        input_mapping.append({"new_id": f"{selector}.{name}", "set_value": value})
 
     return io.NodeReplace(
         new_node_id=new_node_id,
@@ -49,6 +54,13 @@ REPLACEMENTS = [
     to_option("Sigmas SmoothStep",       "SigmasCurve", "curve", "smoothstep", widgets=["edge0", "edge1", "mode"]),
     to_option("Sigmas LinearSine",       "SigmasCurve", "curve", "add a wave", widgets=["amplitude", "frequency", "phase", "linear_weight"]),
     to_option("Sigmas KernelSmooth",     "SigmasCurve", "curve", "smooth", widgets=["kernel", "kernel_size", "sigma"]),
+    to_option("Sigmas Mult",             "SigmasMath", "operation", "multiply", widgets=["multiplier"], more_lists=["sigmas2"]),
+    to_option("Sigmas Concat",           "SigmasEdit", "operation", "concat", old_sigmas_input="sigmas_1", more_lists=["sigmas_2"]),
+    to_option("Sigmas Append",           "SigmasEdit", "operation", "append", widgets=["value", "count"], more_lists=["additional_sigmas"]),
+    to_option("Sigmas Lerp",             "SigmasMath", "operation", "lerp", widgets=["t", "ensure_length"], old_sigmas_input="sigmas_a", more_lists=["sigmas_b"]),
+    to_option("Sigmas If",               "SigmasMath", "operation", "if", widgets=["threshold", "comp_type"], old_sigmas_input="condition_sigmas", more_lists=["true_sigmas", "false_sigmas"]),
+    to_option("Sigmas2 Mult",            "SigmasMath", "operation", "multiply", old_sigmas_input="sigmas_1", more_lists=["sigmas_2"], renamed={"sigmas_2": "sigmas2"}, constants={"multiplier": 1.0}),
+    to_option("Sigmas2 Add",             "SigmasMath", "operation", "add", old_sigmas_input="sigmas_1", more_lists=["sigmas_2"], renamed={"sigmas_2": "sigmas2"}, constants={"addend": 0.0}),
 ]
 
 for replacement in REPLACEMENTS:

@@ -302,29 +302,6 @@ class sigmas_noise_inversion:
 def compute_sigma_next_variance_floor(sigma):
     return (-1 + torch.sqrt(1 + 4 * sigma)) / 2
 
-class sigmas_concatenate:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas_1": ("SIGMAS", {"forceInput": True}),
-                "sigmas_2": ("SIGMAS", {"forceInput": True}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation concat."
-    DEPRECATED = True
-    
-    def main(self, sigmas_1, sigmas_2):
-        RESplain("Sigmas Concat is deprecated. Use Sigmas Edit with operation concat.", level='warning')
-        return (torch.cat((sigmas_1, sigmas_2.to(sigmas_1))),)
-
 class sigmas_pad:
     def __init__(self):
         pass
@@ -349,81 +326,6 @@ class sigmas_pad:
         sigmas = sigmas.clone()
         return (torch.cat((sigmas, torch.tensor([value], dtype=sigmas.dtype))),)
     
-class sigmas_mult:
-    def __init__(self):
-        pass   
-
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "multiplier": ("FLOAT", {"default": 1, "min": -10000,"max": 10000,"step": 0.01})
-            },
-            "optional": {
-                "sigmas2": ("SIGMAS", {"forceInput": False})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation multiply."
-    DEPRECATED = True
-    
-    def main(self, sigmas, multiplier, sigmas2=None):
-        RESplain("Sigmas Mult is deprecated. Use Sigmas Math with operation multiply.", level='warning')
-        if sigmas2 is not None:
-            return (sigmas * sigmas2 * multiplier,)
-        else:
-            return (sigmas * multiplier,)    
-
-class sigmas2_mult:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas_1": ("SIGMAS", {"forceInput": True}),
-                "sigmas_2": ("SIGMAS", {"forceInput": True}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation multiply and sigmas2 connected."
-    DEPRECATED = True
-    
-    def main(self, sigmas_1, sigmas_2):
-        RESplain("Sigmas2 Mult is deprecated. Use Sigmas Math with operation multiply and sigmas2 connected.", level='warning')
-        return (sigmas_1 * sigmas_2,)
-
-class sigmas2_add:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas_1": ("SIGMAS", {"forceInput": True}),
-                "sigmas_2": ("SIGMAS", {"forceInput": True}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation add, addend 0 and sigmas2 connected."
-    DEPRECATED = True
-    
-    def main(self, sigmas_1, sigmas_2):
-        RESplain("Sigmas2 Add is deprecated. Use Sigmas Math with operation add, addend 0 and sigmas2 connected.", level='warning')
-        return (sigmas_1 + sigmas_2,)
-
 class sigmas_rescale:
     def __init__(self):
         pass
@@ -1976,46 +1878,6 @@ class sigmas_gamma_beta:
         return (result,)
 
 # ----- Sigma Lerp -----
-class sigmas_lerp:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas_a": ("SIGMAS", {"forceInput": True}),
-                "sigmas_b": ("SIGMAS", {"forceInput": True}),
-                "t": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.01}),
-                "ensure_length": ("BOOLEAN", {"default": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation lerp."
-    DEPRECATED = True
-    
-    def main(self, sigmas_a, sigmas_b, t, ensure_length):
-        RESplain("Sigmas Lerp is deprecated. Use Sigmas Math with operation lerp.", level='warning')
-        if ensure_length and len(sigmas_a) != len(sigmas_b):
-            # Resize the smaller one to match the larger one
-            if len(sigmas_a) < len(sigmas_b):
-                sigmas_a = torch.nn.functional.interpolate(
-                    sigmas_a.unsqueeze(0).unsqueeze(0), 
-                    size=len(sigmas_b), 
-                    mode='linear'
-                ).squeeze(0).squeeze(0)
-            else:
-                sigmas_b = torch.nn.functional.interpolate(
-                    sigmas_b.unsqueeze(0).unsqueeze(0), 
-                    size=len(sigmas_a), 
-                    mode='linear'
-                ).squeeze(0).squeeze(0)
-        
-        return ((1 - t) * sigmas_a + t * sigmas_b,)
-
 # ----- Sigma InvLerp -----
 class sigmas_invlerp:
     def __init__(self):
@@ -2091,43 +1953,6 @@ class sigmas_arcsine:
 
 # ----- Sigma LinearSine -----
 # ----- Sigmas Append -----
-class sigmas_append:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "value": ("FLOAT", {"default": 0.0, "min": -10000.0, "max": 10000.0, "step": 0.01}),
-                "count": ("INT", {"default": 1, "min": 1, "max": 100, "step": 1})
-            },
-            "optional": {
-                "additional_sigmas": ("SIGMAS", {"forceInput": False})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation append."
-    DEPRECATED = True
-    
-    def main(self, sigmas, value, count, additional_sigmas=None):
-        # Create tensor of the value to append
-        RESplain("Sigmas Append is deprecated. Use Sigmas Edit with operation append.", level='warning')
-        append_values = torch.full((count,), value, device=sigmas.device, dtype=sigmas.dtype)
-        
-        # Append the values
-        result = torch.cat([sigmas, append_values], dim=0)
-        
-        # If additional sigmas provided, append those as well
-        if additional_sigmas is not None:
-            result = torch.cat([result, additional_sigmas], dim=0)
-            
-        return (result,)
-
 # ----- Sigma Arctangent -----
 # ----- Sigma Fmod -----
 class sigmas_fmod:
@@ -2159,70 +1984,6 @@ class sigmas_fmod:
         return (result,)
 
 # ----- Sigma If -----
-class sigmas_if:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "condition_sigmas": ("SIGMAS", {"forceInput": True}),
-                "true_sigmas": ("SIGMAS", {"forceInput": True}),
-                "false_sigmas": ("SIGMAS", {"forceInput": True}),
-                "threshold": ("FLOAT", {"default": 0.5, "min": -10000.0, "max": 10000.0, "step": 0.01}),
-                "comp_type": (["greater", "less", "equal", "not_equal"], {"default": "greater"})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation if."
-    DEPRECATED = True
-    
-    def main(self, condition_sigmas, true_sigmas, false_sigmas, threshold, comp_type):
-        # Make sure we have values to compare
-        RESplain("Sigmas If is deprecated. Use Sigmas Math with operation if.", level='warning')
-        max_length = max(len(condition_sigmas), len(true_sigmas), len(false_sigmas))
-        
-        # Extend all tensors to the maximum length using interpolation
-        if len(condition_sigmas) != max_length:
-            condition_sigmas = torch.nn.functional.interpolate(
-                condition_sigmas.unsqueeze(0).unsqueeze(0), 
-                size=max_length, 
-                mode='linear'
-            ).squeeze(0).squeeze(0)
-            
-        if len(true_sigmas) != max_length:
-            true_sigmas = torch.nn.functional.interpolate(
-                true_sigmas.unsqueeze(0).unsqueeze(0), 
-                size=max_length, 
-                mode='linear'
-            ).squeeze(0).squeeze(0)
-            
-        if len(false_sigmas) != max_length:
-            false_sigmas = torch.nn.functional.interpolate(
-                false_sigmas.unsqueeze(0).unsqueeze(0), 
-                size=max_length, 
-                mode='linear'
-            ).squeeze(0).squeeze(0)
-            
-        # Create mask based on comparison type
-        if comp_type == "greater":
-            mask = condition_sigmas > threshold
-        elif comp_type == "less":
-            mask = condition_sigmas < threshold
-        elif comp_type == "equal":
-            mask = torch.isclose(condition_sigmas, torch.tensor(threshold, device=condition_sigmas.device))
-        elif comp_type == "not_equal":
-            mask = ~torch.isclose(condition_sigmas, torch.tensor(threshold, device=condition_sigmas.device))
-        
-        # Apply the mask to select values
-        result = torch.where(mask, true_sigmas, false_sigmas)
-        
-        return (result,)
-
 # ----- Sigma Logarithm2 -----
 # ----- Sigma SmoothStep -----
 # ----- Sigma SquareRoot -----

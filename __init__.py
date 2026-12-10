@@ -238,14 +238,10 @@ NODE_CLASS_MAPPINGS = {
     "Sigmas Noise Inversion"              : sigmas.sigmas_noise_inversion,
 
     "Sigmas Split Value"                  : sigmas.sigmas_split_value,
-    "Sigmas Concat"                       : sigmas.sigmas_concatenate,
     "Sigmas Pad"                          : sigmas.sigmas_pad,
     
     
-    "Sigmas Mult"                         : sigmas.sigmas_mult,
     
-    "Sigmas2 Mult"                        : sigmas.sigmas2_mult,
-    "Sigmas2 Add"                         : sigmas.sigmas2_add,
     
     "Sigmas Rescale"                      : sigmas.sigmas_rescale,
     "Sigmas Count"                        : sigmas.sigmas_count,
@@ -263,12 +259,9 @@ NODE_CLASS_MAPPINGS = {
     "TanSchedulerV2"                      : sigmas_makers.TanSchedulerV2,
 
     # New Sigma Nodes
-    "Sigmas Lerp"                         : sigmas.sigmas_lerp,
     "Sigmas InvLerp"                      : sigmas.sigmas_invlerp,
     "Sigmas ArcSine"                      : sigmas.sigmas_arcsine,
-    "Sigmas Append"                       : sigmas.sigmas_append,
     "Sigmas Fmod"                         : sigmas.sigmas_fmod,
-    "Sigmas If"                           : sigmas.sigmas_if,
     "Sigmas SquareRoot"                   : sigmas.sigmas_squareroot,
     "Sigmas Hyperbolic"                   : sigmas.sigmas_hyperbolic,
     "Sigmas Gaussian"                     : sigmas.sigmas_gaussian,
