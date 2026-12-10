@@ -238,7 +238,6 @@ NODE_CLASS_MAPPINGS = {
     "Sigmas Noise Inversion"              : sigmas.sigmas_noise_inversion,
 
     "Sigmas Split Value"                  : sigmas.sigmas_split_value,
-    "Sigmas Pad"                          : sigmas.sigmas_pad,
     
     
     
@@ -259,10 +258,6 @@ NODE_CLASS_MAPPINGS = {
     "TanSchedulerV2"                      : sigmas_makers.TanSchedulerV2,
 
     # New Sigma Nodes
-    "Sigmas InvLerp"                      : sigmas.sigmas_invlerp,
-    "Sigmas SquareRoot"                   : sigmas.sigmas_squareroot,
-    "Sigmas Percentile"                   : sigmas.sigmas_percentile,
-    "Sigmas QuantileNorm"                 : sigmas.sigmas_quantile_norm,
     "Sigmas AdaptiveStep"                 : sigmas.sigmas_adaptive_step,
     "Sigmas Chaos"                        : sigmas.sigmas_chaos,
     "Sigmas ReactionDiffusion"            : sigmas.sigmas_reaction_diffusion,
@@ -273,7 +268,6 @@ NODE_CLASS_MAPPINGS = {
     "Sigmas GammaBeta"                    : sigmas.sigmas_gamma_beta,
     
     
-    "Sigmas GaussianCDF"                  : sigmas.sigmas_gaussian_cdf,
     "Sigmas CollatzIteration"             : sigmas.sigmas_collatz_iteration,
     "Sigmas ConwaySequence"               : sigmas.sigmas_conway_sequence,
     "Sigmas GilbreathSequence"            : sigmas.sigmas_gilbreath_sequence,

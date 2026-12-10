@@ -67,6 +67,14 @@ REPLACEMENTS = [
     to_option("Sigmas ArcSine",          "SigmasCurve", "curve", "arcsine", widgets=["normalize_input", "scale_output", "out_min", "out_max"], dropped=["normalize_input"]),
     to_option("Sigmas Hyperbolic",       "SigmasCurve", "curve", "hyperbolic", widgets=["function", "scale", "normalize_output"]),
     to_option("Sigmas Gaussian",         "SigmasCurve", "curve", "gaussian", widgets=["mean", "std", "operation", "normalize_output"]),
+    to_option("Sigmas SquareRoot",       "SigmasMath", "operation", "power", widgets=["handle_negative"], dropped=["handle_negative"], constants={"power": 0.5}),
+    to_option("Sigmas Pad",              "SigmasEdit", "operation", "append", widgets=["value"], constants={"count": 1}),
+    to_option("Sigmas GaussianCDF",      "SigmasCurve", "curve", "gaussian", widgets=["mu", "sigma", "normalize_output"], renamed={"mu": "mean", "sigma": "std"}, constants={"operation": "cdf"}),
+    to_option("Sigmas InvLerp",          "SigmasCurve", "curve", "range", widgets=["min_value", "max_value"], renamed={"min_value": "in_min", "max_value": "in_max"},
+              constants={"input_range": "values", "out_min": 0.0, "out_max": 1.0, "clip": True}),
+    to_option("Sigmas Percentile",       "SigmasCurve", "curve", "range", widgets=["percentile_min", "percentile_max", "target_min", "target_max", "clip_outliers"],
+              renamed={"percentile_min": "in_min", "percentile_max": "in_max", "target_min": "out_min", "target_max": "out_max", "clip_outliers": "clip"}, constants={"input_range": "percentiles"}),
+    to_option("Sigmas QuantileNorm",     "SigmasMath", "operation", "match values", widgets=["target_distribution", "num_quantiles"], more_lists=["reference_sigmas"], dropped=["target_distribution"]),
 ]
 
 for replacement in REPLACEMENTS:

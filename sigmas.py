@@ -302,30 +302,6 @@ class sigmas_noise_inversion:
 def compute_sigma_next_variance_floor(sigma):
     return (-1 + torch.sqrt(1 + 4 * sigma)) / 2
 
-class sigmas_pad:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "value": ("FLOAT", {"default": 0.0, "min": -10000,"max": 10000,"step": 0.01})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation append and count 1."
-    DEPRECATED = True
-    
-    def main(self, sigmas, value):
-        RESplain("Sigmas Pad is deprecated. Use Sigmas Edit with operation append and count 1.", level='warning')
-        sigmas = sigmas.clone()
-        return (torch.cat((sigmas, torch.tensor([value], dtype=sigmas.dtype))),)
-    
 class sigmas_rescale:
     def __init__(self):
         pass
@@ -866,133 +842,8 @@ def get_sigmas(model, scheduler, steps, denoise, shift=0.0, lq_inflection_percen
 # -----  Hyperbolic Function -----
 # ----- Gaussian Distribution Function -----
 # ----- Percentile Function -----
-class sigmas_percentile:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "percentile_min": ("FLOAT", {"default": 5.0, "min": 0.0, "max": 49.0, "step": 0.1}),
-                "percentile_max": ("FLOAT", {"default": 95.0, "min": 51.0, "max": 100.0, "step": 0.1}),
-                "target_min": ("FLOAT", {"default": 0.0, "min": -10000.0, "max": 10000.0, "step": 0.01}),
-                "target_max": ("FLOAT", {"default": 1.0, "min": -10000.0, "max": 10000.0, "step": 0.01}),
-                "clip_outliers": ("BOOLEAN", {"default": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve range and input_range percentiles."
-    DEPRECATED = True
-    
-    def main(self, sigmas, percentile_min, percentile_max, target_min, target_max, clip_outliers):
-        # Convert to numpy for percentile computation
-        RESplain("Sigmas Percentile is deprecated. Use Sigmas Curve with curve range and input_range percentiles.", level='warning')
-        sigmas_np = sigmas.cpu().numpy()
-        
-        # Compute percentiles
-        p_min = np.percentile(sigmas_np, percentile_min)
-        p_max = np.percentile(sigmas_np, percentile_max)
-        
-        # Convert back to tensor
-        p_min = torch.tensor(p_min, device=sigmas.device, dtype=sigmas.dtype)
-        p_max = torch.tensor(p_max, device=sigmas.device, dtype=sigmas.dtype)
-        
-        # Map values from [p_min, p_max] to [target_min, target_max]
-        if clip_outliers:
-            sigmas_clipped = torch.clamp(sigmas, p_min, p_max)
-            result = ((sigmas_clipped - p_min) / (p_max - p_min)) * (target_max - target_min) + target_min
-        else:
-            result = ((sigmas - p_min) / (p_max - p_min)) * (target_max - target_min) + target_min
-            
-        return (result,)
-
 # ----- Kernel Smooth Function -----
 # ----- Quantile Normalization -----
-class sigmas_quantile_norm:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "target_distribution": (["uniform", "normal", "exponential", "logistic", "custom"], {"default": "uniform"}),
-                "num_quantiles": ("INT", {"default": 100, "min": 10, "max": 1000, "step": 10}),
-            },
-            "optional": {
-                "reference_sigmas": ("SIGMAS", {"forceInput": False}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation match values."
-    DEPRECATED = True
-    
-    def main(self, sigmas, target_distribution, num_quantiles, reference_sigmas=None):
-        # Convert to numpy for processing
-        RESplain("Sigmas QuantileNorm is deprecated. Use Sigmas Math with operation match values.", level='warning')
-        sigmas_np = sigmas.cpu().numpy()
-        
-        # Sort values
-        sorted_values = np.sort(sigmas_np)
-        
-        # Create rank for each value (fractional rank)
-        ranks = np.zeros_like(sigmas_np)
-        for i, val in enumerate(sigmas_np):
-            ranks[i] = np.searchsorted(sorted_values, val, side='right') / len(sorted_values)
-        
-        # Generate target distribution
-        if target_distribution == "uniform":
-            # Uniform distribution between min and max of sigmas
-            target_values = np.linspace(sigmas_np.min(), sigmas_np.max(), num_quantiles)
-        elif target_distribution == "normal":
-            # Normal distribution with same mean and std as sigmas
-            target_values = np.random.normal(sigmas_np.mean(), sigmas_np.std(), num_quantiles)
-            target_values.sort()
-        elif target_distribution == "exponential":
-            # Exponential distribution with lambda=1/mean
-            target_values = np.random.exponential(1/max(1e-6, sigmas_np.mean()), num_quantiles)
-            target_values.sort()
-        elif target_distribution == "logistic":
-            # Logistic distribution
-            target_values = np.random.logistic(0, 1, num_quantiles)
-            target_values.sort()
-            # Rescale to match sigmas range
-            target_values = (target_values - target_values.min()) / (target_values.max() - target_values.min())
-            target_values = target_values * (sigmas_np.max() - sigmas_np.min()) + sigmas_np.min()
-        elif target_distribution == "custom" and reference_sigmas is not None:
-            # Use provided reference distribution
-            reference_np = reference_sigmas.cpu().numpy()
-            target_values = np.sort(reference_np)
-            if len(target_values) < num_quantiles:
-                # Interpolate if reference is smaller
-                old_indices = np.linspace(0, len(target_values)-1, len(target_values))
-                new_indices = np.linspace(0, len(target_values)-1, num_quantiles)
-                target_values = np.interp(new_indices, old_indices, target_values)
-            else:
-                # Subsample if reference is larger
-                indices = np.linspace(0, len(target_values)-1, num_quantiles, dtype=int)
-                target_values = target_values[indices]
-        else:
-            # Default to uniform
-            target_values = np.linspace(sigmas_np.min(), sigmas_np.max(), num_quantiles)
-        
-        # Map each value to its corresponding quantile in the target distribution
-        result_np = np.interp(ranks, np.linspace(0, 1, len(target_values)), target_values)
-        
-        # Convert back to tensor
-        result = torch.tensor(result_np, device=sigmas.device, dtype=sigmas.dtype)
-        
-        return (result,)
-
 # ----- Adaptive Step Function -----
 class sigmas_adaptive_step:
     def __init__(self):
@@ -1781,37 +1632,6 @@ class sigmas_gamma_beta:
 
 # ----- Sigma Lerp -----
 # ----- Sigma InvLerp -----
-class sigmas_invlerp:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "min_value": ("FLOAT", {"default": 0.0, "min": -10000.0, "max": 10000.0, "step": 0.01}),
-                "max_value": ("FLOAT", {"default": 1.0, "min": -10000.0, "max": 10000.0, "step": 0.01})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve range."
-    DEPRECATED = True
-    
-    def main(self, sigmas, min_value, max_value):
-        # Clamp values to avoid division by zero
-        RESplain("Sigmas InvLerp is deprecated. Use Sigmas Curve with curve range.", level='warning')
-        if min_value == max_value:
-            max_value = min_value + 1e-5
-            
-        normalized = (sigmas - min_value) / (max_value - min_value)
-        # Clamp the values to be in [0, 1]
-        normalized = torch.clamp(normalized, 0.0, 1.0)
-        return (normalized,)
-
 # ----- Sigma ArcSine -----
 # ----- Sigma LinearSine -----
 # ----- Sigmas Append -----
@@ -1821,79 +1641,6 @@ class sigmas_invlerp:
 # ----- Sigma Logarithm2 -----
 # ----- Sigma SmoothStep -----
 # ----- Sigma SquareRoot -----
-class sigmas_squareroot:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "handle_negative": ("BOOLEAN", {"default": False})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Math with operation power and power 0.5."
-    DEPRECATED = True
-    
-    def main(self, sigmas, handle_negative):
-        RESplain("Sigmas SquareRoot is deprecated. Use Sigmas Math with operation power and power 0.5.", level='warning')
-        if handle_negative:
-            # For negative values, compute sqrt(-x) and negate the result
-            mask_negative = sigmas < 0
-            mask_positive = ~mask_negative
-            
-            # Prepare positive and negative parts
-            pos_part = torch.sqrt(sigmas[mask_positive])
-            neg_part = -torch.sqrt(-sigmas[mask_negative])
-            
-            # Create result tensor
-            result = torch.zeros_like(sigmas)
-            result[mask_positive] = pos_part
-            result[mask_negative] = neg_part
-        else:
-            # Only compute square root for non-negative values
-            # Negative values will be set to 0
-            result = torch.sqrt(torch.clamp(sigmas, min=0))
-            
-        return (result,)
-
-class sigmas_gaussian_cdf:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "mu": ("FLOAT", {"default": 0.0, "min": -10.0, "max": 10.0, "step": 0.01}),
-                "sigma": ("FLOAT", {"default": 1.0, "min": 0.01, "max": 10.0, "step": 0.01}),
-                "normalize_output": ("BOOLEAN", {"default": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use Sigmas Curve with curve gaussian and operation cdf."
-    DEPRECATED = True
-    
-    def main(self, sigmas, mu, sigma, normalize_output):
-        RESplain("Sigmas GaussianCDF is deprecated. Use Sigmas Curve with curve gaussian and operation cdf.", level='warning')
-        # Apply Gaussian CDF transformation
-        result = 0.5 * (1 + torch.erf((sigmas - mu) / (sigma * math.sqrt(2))))
-        
-        # Normalize output if requested
-        if normalize_output:
-            result = ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
-            
-        return (result,)
-
 class sigmas_collatz_iteration:
     def __init__(self):
         pass
