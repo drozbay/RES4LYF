@@ -6,7 +6,7 @@ from scipy import special
 
 from comfy_api.latest import io
 
-from .sigmas_operations import fit_to_range_of, stretch_to_length, without_selector
+from .sigmas_operations import checked, fit_to_range_of, position_in_range, stretch_to_length, without_selector
 
 
 def finite_or_huge(result):
@@ -22,7 +22,7 @@ def fit_between(result, min_value, max_value):
 # Entries that bend a list
 
 def reaction_diffusion(sigmas, system, iterations, dt, param_a, param_b, diffusion_a, diffusion_b, normalize_output):
-    a = (sigmas - sigmas.min()) / (sigmas.max() - sigmas.min())
+    a = position_in_range(sigmas)
     b = 1.0 - a
 
     for _ in range(iterations):
@@ -48,7 +48,7 @@ def reaction_diffusion(sigmas, system, iterations, dt, param_a, param_b, diffusi
 
 
 def attractor(sigmas, attractor, iterations, dt, component, normalize_output):
-    x = (sigmas - sigmas.min()) / (sigmas.max() - sigmas.min()) * 2.0 - 1.0
+    x = position_in_range(sigmas) * 2.0 - 1.0
     y = torch.roll(x, 1)
     z = torch.roll(x, 2)
 
@@ -86,8 +86,11 @@ def attractor(sigmas, attractor, iterations, dt, component, normalize_output):
 
 
 def lambert_w(sigmas, scale, normalize_output):
-    x = np.maximum((sigmas * scale).cpu().numpy().astype(np.float64), -1 / math.e)
-    result = torch.tensor(special.lambertw(x).real, device=sigmas.device, dtype=sigmas.dtype)
+    lowest = -1 / math.e
+    x = (sigmas * scale).cpu().numpy().astype(np.float64)
+    w = special.lambertw(np.maximum(x, lowest)).real
+    w[x <= lowest] = -1.0
+    result = torch.tensor(w, device=sigmas.device, dtype=sigmas.dtype)
     if normalize_output:
         return fit_to_range_of(result, sigmas)
     return result
@@ -185,7 +188,7 @@ def adaptive_step(sigmas, adaptation_type, sensitivity, min_step, max_step, leng
         bins = 20
         counts = torch.histc(sigmas, bins=bins, min=sigmas.min(), max=sigmas.max())
         counts = counts / counts.sum()
-        which_bin = torch.floor((sigmas - sigmas.min()) / (sigmas.max() - sigmas.min()) * (bins - 1)).long()
+        which_bin = torch.floor(position_in_range(sigmas) * (bins - 1)).long()
         measure = counts[torch.clamp(which_bin, 0, bins - 1)]
 
     if adaptation_type != "density":
@@ -444,8 +447,8 @@ class KormendiSigmas(io.ComfyNode):
         if name in MAKE_A_LIST:
             if sigmas is not None:
                 settings["length"] = len(sigmas)
-            return io.NodeOutput(MAKE_A_LIST[name](**settings))
+            return io.NodeOutput(checked(MAKE_A_LIST[name](**settings), "KormendiSigmas", name))
 
         if sigmas is None:
             raise ValueError(f"KormendiSigmas: {name} needs a list connected to sigmas.")
-        return io.NodeOutput(BEND_A_LIST[name](sigmas, **settings))
+        return io.NodeOutput(checked(BEND_A_LIST[name](sigmas, **settings), "KormendiSigmas", name))

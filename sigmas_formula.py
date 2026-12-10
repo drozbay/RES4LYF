@@ -7,6 +7,8 @@ import torch
 
 from comfy_api.latest import io
 
+from .sigmas_operations import checked
+
 
 def as_tensor(value):
     if torch.is_tensor(value):
@@ -135,4 +137,4 @@ class SigmasFormula(io.ComfyNode):
 
     @classmethod
     def execute(cls, formula, x, y, z, length, a=None, b=None, c=None):
-        return io.NodeOutput(evaluate_formula(formula, length, a=a, b=b, c=c, x=x, y=y, z=z))
+        return io.NodeOutput(checked(evaluate_formula(formula, length, a=a, b=b, c=c, x=x, y=y, z=z), "Sigmas Formula"))

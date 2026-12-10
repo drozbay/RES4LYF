@@ -9,8 +9,21 @@ from comfy_api.latest import io
 from .res4lyf import RESplain
 
 
+def position_in_range(values):
+    if values.max() > values.min():
+        return (values - values.min()) / (values.max() - values.min())
+    return torch.zeros_like(values)
+
+
 def fit_to_range_of(result, sigmas):
-    return ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
+    return position_in_range(result) * (sigmas.max() - sigmas.min()) + sigmas.min()
+
+
+def checked(sigmas, node, option=None):
+    if not torch.isfinite(sigmas).all():
+        name = f"{node}, {option}" if option else node
+        raise ValueError(f"{name}: the result has values that are not a number (NaN or infinity). Change the settings or the input list.")
+    return sigmas
 
 
 def stretch_to_length(sigmas, length):
@@ -253,7 +266,8 @@ class SigmasMath(io.ComfyNode):
     @classmethod
     def execute(cls, sigmas, operation):
         function = MATH_OPERATIONS[operation["operation"]]
-        return io.NodeOutput(function(sigmas, **without_selector(operation, "operation")))
+        result = function(sigmas, **without_selector(operation, "operation"))
+        return io.NodeOutput(checked(result, "Sigmas Math", operation["operation"]))
 
 
 
@@ -375,7 +389,7 @@ def ease_in_out(t, easing_type):
 
 def curve_easing(sigmas, easing_type, easing_mode, normalize_input, normalize_output, strength):
     if normalize_input:
-        t = (sigmas - sigmas.min()) / (sigmas.max() - sigmas.min())
+        t = position_in_range(sigmas)
     else:
         t = torch.clamp(sigmas, 0.0, 1.0)
     t = t ** strength
@@ -391,7 +405,7 @@ def curve_easing(sigmas, easing_type, easing_mode, normalize_input, normalize_ou
         if normalize_input:
             result = fit_to_range_of(result, sigmas)
         else:
-            result = (result - result.min()) / (result.max() - result.min())
+            result = position_in_range(result)
     return result
 
 
@@ -421,10 +435,13 @@ def curve_gaussian(sigmas, operation, mean, std, normalize_output):
     elif operation == "cdf":
         result = 0.5 * (1 + torch.erf((sigmas - mean) / (std * math.sqrt(2))))
     elif operation == "inverse_cdf":
-        probability = ((sigmas - sigmas.min()) / (sigmas.max() - sigmas.min())) * 0.98 + 0.01
+        probability = position_in_range(sigmas) * 0.98 + 0.01
         result = mean + std * math.sqrt(2) * torch.erfinv(2 * probability - 1)
     elif operation == "transform":
-        result = (sigmas - sigmas.mean()) / sigmas.std() * std + mean
+        distance = sigmas - sigmas.mean()
+        if sigmas.std() > 0:
+            distance = distance / sigmas.std() * std
+        result = distance + mean
     else:
         result = sigmas * torch.exp(-0.5 * ((sigmas - mean) / std) ** 2)
 
@@ -497,7 +514,9 @@ def curve_range(sigmas, input_range, in_min, in_max, out_min, out_max, clip):
         high = torch.tensor(np.percentile(values, in_max), device=sigmas.device, dtype=sigmas.dtype)
     else:
         low  = in_min
-        high = in_max if in_max != in_min else in_min + 1e-5
+        high = in_max
+    if high == low:
+        high = low + 1e-5
 
     position = (sigmas - low) / (high - low)
     if clip:
@@ -611,7 +630,8 @@ class SigmasCurve(io.ComfyNode):
     @classmethod
     def execute(cls, sigmas, curve):
         function = CURVES[curve["curve"]]
-        return io.NodeOutput(function(sigmas, **without_selector(curve, "curve")))
+        result = function(sigmas, **without_selector(curve, "curve"))
+        return io.NodeOutput(checked(result, "Sigmas Curve", curve["curve"]))
 
 
 
@@ -753,4 +773,5 @@ class SigmasEdit(io.ComfyNode):
     @classmethod
     def execute(cls, sigmas, operation):
         function = EDITS[operation["operation"]]
-        return io.NodeOutput(function(sigmas, **without_selector(operation, "operation")))
+        result = function(sigmas, **without_selector(operation, "operation"))
+        return io.NodeOutput(checked(result, "Sigmas Edit", operation["operation"]))

@@ -4,6 +4,8 @@ import torch
 
 from comfy_api.latest import io
 
+from .sigmas_operations import checked
+
 
 # Tan Scheduler
 
@@ -96,7 +98,7 @@ class TanSchedulerV2(io.ComfyNode):
         values = TAN_CURVES[curves["curves"]](steps, start, end, **settings)
         if pad:
             values = values + [0]
-        return io.NodeOutput(torch.tensor(values))
+        return io.NodeOutput(checked(torch.tensor(values), "Tan Scheduler", curves["curves"]))
 
 
 
@@ -244,4 +246,5 @@ class SigmasChaosV2(io.ComfyNode):
         if sigmas is not None:
             length = len(sigmas)
         settings = {name: value for name, value in {**spread, **movement}.items() if name not in ("spread", "movement")}
-        return io.NodeOutput(random_list(seed, min, max, length, spread["spread"], movement["movement"], **settings))
+        result = random_list(seed, min, max, length, spread["spread"], movement["movement"], **settings)
+        return io.NodeOutput(checked(result, "Sigmas Chaos", f'{spread["spread"]}, {movement["movement"]}'))
