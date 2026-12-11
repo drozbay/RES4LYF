@@ -271,7 +271,6 @@ NODE_CLASS_MAPPINGS = {
     "Sigmas PersistentHomology"           : sigmas.sigmas_persistent_homology,
     
     "ClownScheduler"                      : sigmas.ClownScheduler, # for modulating parameters
-    "Tan Scheduler"                       : sigmas.tan_scheduler,
     "Constant Scheduler"                  : sigmas.constant_scheduler,
     "Linear Quadratic Advanced"           : sigmas.linear_quadratic_advanced,
     

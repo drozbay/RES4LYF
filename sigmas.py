@@ -541,51 +541,6 @@ class sigmas_math3:
 
  
 
-class tan_scheduler:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "steps": ("INT", {"default": 20, "min": 0,"max": 100000,"step": 1}),
-                "offset": ("FLOAT", {"default": 20, "min": 0,"max": 100000,"step": 0.1}),
-                "slope": ("FLOAT", {"default": 20, "min": -100000,"max": 100000,"step": 0.1}),
-                "start": ("FLOAT", {"default": 20, "min": -100000,"max": 100000,"step": 0.1}),
-                "end": ("FLOAT", {"default": 20, "min": -100000,"max": 100000,"step": 0.1}),
-                "sgm" : ("BOOLEAN", {"default": False}),
-                "pad" : ("BOOLEAN", {"default": False}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/schedulers"
-    DESCRIPTION = "Deprecated. Use the new Tan Scheduler with curves one."
-    DEPRECATED = True
-    
-    def main(self, steps, slope, offset, start, end, sgm, pad):
-        RESplain("This Tan Scheduler is deprecated. Use the new Tan Scheduler with curves one.", level='warning')
-        smax = ((2/pi)*atan(-slope*(0-offset))+1)/2
-        smin = ((2/pi)*atan(-slope*((steps-1)-offset))+1)/2
-
-        srange = smax-smin
-        sscale = start - end
-        
-        if sgm:
-            steps+=1
-
-        sigmas = [  ( (((2/pi)*atan(-slope*(x-offset))+1)/2) - smin) * (1/srange) * sscale + end    for x in range(steps)]
-        
-        if sgm:
-            sigmas = sigmas[:-1]
-        if pad:
-            sigmas = torch.tensor(sigmas+[0])
-        else:
-            sigmas = torch.tensor(sigmas)
-        return (sigmas,)
-
 class linear_quadratic_advanced:
     def __init__(self):
         pass

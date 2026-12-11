@@ -27,10 +27,13 @@ def to_option(old_node_id, new_node_id, selector, option, widgets=(), old_sigmas
     )
 
 
-def to_tan_curves(old_node_id, curves, widgets):
-    """An old two-curve Tan Scheduler. Steps, start, end and pad keep their place, the other widgets move under the curves option."""
+def to_tan_curves(old_node_id, curves, widgets, dropped=()):
+    """An old Tan Scheduler. Steps, start, end and pad keep their place, the other widgets move under the curves option, and
+    dropped names old widgets the new node does not have."""
     input_mapping = [{"new_id": "curves", "set_value": curves}]
     for name in widgets:
+        if name in dropped:
+            continue
         if name in ("steps", "start", "end", "pad"):
             input_mapping.append({"new_id": name, "old_id": name})
         else:
@@ -101,6 +104,7 @@ REPLACEMENTS = [
     to_option("Sigmas LambertW",         "KormendiSigmas", "method", "lambert w", widgets=["branch", "scale", "normalize_output", "max_iterations"], dropped=["branch", "max_iterations"]),
     to_option("Sigmas AdaptiveStep",     "KormendiSigmas", "method", "adaptive step", widgets=["adaptation_type", "sensitivity", "min_step", "max_step", "target_steps"], renamed={"target_steps": "length"}),
     to_option("Sigmas RiemannianFlow",   "KormendiSigmas", "method", "riemannian flow", widgets=["steps", "metric_type", "curvature", "start_value", "end_value"], renamed={"steps": "length"}),
+    to_tan_curves("Tan Scheduler",          "one",           ["steps", "offset", "slope", "start", "end", "sgm", "pad"], dropped=["sgm"]),
     to_tan_curves("Tan Scheduler 2",        "two, in steps", ["steps", "midpoint", "pivot_1", "pivot_2", "slope_1", "slope_2", "start", "middle", "end", "pad"]),
     to_tan_curves("Tan Scheduler 2 Simple", "two",           ["steps", "pivot_1", "pivot_2", "slope_1", "slope_2", "start", "middle", "end", "pad"]),
 ]
