@@ -1068,16 +1068,15 @@ class SharkSampler_Beta(io.ComfyNode):
 
 
 
-def chainsampler_steps_and_sigmas(latent_image, sigmas, sampler_mode):
+def chainsampler_steps_and_sigmas(latent_image, sampler_mode):
     """Continuation schedule and step count from the latent's stored state. The trailing 0
     is a pad, not a step target. An unsample stores its schedule ascending and the sampler node
     expects a descending one, which it flips itself for an unsample."""
     state_info = {} if latent_image is None else latent_image.get('state_info', {})
     if 'sigmas' not in state_info:
         raise ValueError("Chainsampler needs a latent from a RES4LYF sampler, and this one carries no schedule to continue.")
-    state_sigmas = state_info['sigmas']
-    steps = state_sigmas.shape[-1] - 2 if state_sigmas[-1] == 0 else state_sigmas.shape[-1] - 1
-    sigmas = state_sigmas if sigmas is None else sigmas
+    sigmas = state_info['sigmas']
+    steps = sigmas.shape[-1] - 2 if sigmas[-1] == 0 else sigmas.shape[-1] - 1
     if len(sigmas) > 2 and sigmas[1] < sigmas[2] and (state_info['sampler_mode'] == "unsample" or sampler_mode == "unsample"):
         sigmas = torch.flip(sigmas, dims=[0])
     return steps, sigmas
@@ -1099,7 +1098,6 @@ class SharkChainsampler_Beta(io.ComfyNode):
                 io.Conditioning.Input("positive", optional=True),
                 io.Conditioning.Input("negative", optional=True),
                 io.Sampler.Input("sampler", optional=True),
-                io.Sigmas.Input("sigmas", optional=True),
                 io.Latent.Input("latent_image", optional=True),
                 io.Autogrow.Input(
                     "options_group",
@@ -1128,12 +1126,11 @@ class SharkChainsampler_Beta(io.ComfyNode):
                 positive=None,
                 negative=None,
                 sampler=None,
-                sigmas=None,
                 latent_image=None,
                 options_group=None,
                 **kwargs):
 
-        steps, sigmas = chainsampler_steps_and_sigmas(latent_image, sigmas, sampler_mode)
+        steps, sigmas = chainsampler_steps_and_sigmas(latent_image, sampler_mode)
 
         return SharkSampler_Beta.execute(
             model=model,
@@ -1987,7 +1984,6 @@ class ClownsharkChainsampler_Beta(io.ComfyNode):
                 io.Model.Input("model", optional=True),
                 io.Conditioning.Input("positive", optional=True),
                 io.Conditioning.Input("negative", optional=True),
-                io.Sigmas.Input("sigmas", optional=True),
                 io.Latent.Input("latent_image", optional=True),
                 io.Custom("GUIDES").Input("guides", optional=True),
                 io.Autogrow.Input(
@@ -2019,13 +2015,12 @@ class ClownsharkChainsampler_Beta(io.ComfyNode):
                 model=None,
                 positive=None,
                 negative=None,
-                sigmas=None,
                 latent_image=None,
                 guides=None,
                 options_group=None,
                 **kwargs):
 
-        steps, sigmas = chainsampler_steps_and_sigmas(latent_image, sigmas, sampler_mode)
+        steps, sigmas = chainsampler_steps_and_sigmas(latent_image, sampler_mode)
 
         return ClownsharKSampler_Beta.execute(
             eta=eta,
