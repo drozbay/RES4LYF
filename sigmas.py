@@ -302,6 +302,53 @@ class sigmas_noise_inversion:
 def compute_sigma_next_variance_floor(sigma):
     return (-1 + torch.sqrt(1 + 4 * sigma)) / 2
 
+class sigmas_pad:
+    def __init__(self):
+        pass
+    
+    @classmethod
+    def INPUT_TYPES(s):
+        return {
+            "required": {
+                "sigmas": ("SIGMAS", {"forceInput": True}),
+                "value": ("FLOAT", {"default": 0.0, "min": -10000,"max": 10000,"step": 0.01})
+            }
+        }
+
+    FUNCTION = "main"
+    RETURN_TYPES = ("SIGMAS",)
+    CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation append and count 1."
+    DEPRECATED = True
+    
+    def main(self, sigmas, value):
+        RESplain("Sigmas Pad is deprecated. Use Sigmas Edit with operation append and count 1.", level='warning')
+        sigmas = sigmas.clone()
+        return (torch.cat((sigmas, torch.tensor([value], dtype=sigmas.dtype))),)
+    
+class sigmas_unpad:
+    def __init__(self):
+        pass
+    
+    @classmethod
+    def INPUT_TYPES(s):
+        return {
+            "required": {
+                "sigmas": ("SIGMAS", {"forceInput": True}),
+            }
+        }
+
+    FUNCTION = "main"
+    RETURN_TYPES = ("SIGMAS",)
+    CATEGORY = "RES4LYF/sigmas"
+    DESCRIPTION = "Deprecated. Use Sigmas Edit with operation unpad."
+    DEPRECATED = True
+    
+    def main(self, sigmas):
+        RESplain("Sigmas Unpad is deprecated. Use Sigmas Edit with operation unpad.", level='warning')
+        sigmas = sigmas.clone()
+        return (sigmas[:-1],)
+
 class sigmas_rescale:
     def __init__(self):
         pass
@@ -539,125 +586,6 @@ class tan_scheduler:
             sigmas = torch.tensor(sigmas)
         return (sigmas,)
 
-class tan_scheduler_2stage:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "steps": ("INT", {"default": 40, "min": 0,"max": 100000,"step": 1}),
-                "midpoint": ("INT", {"default": 20, "min": 0,"max": 100000,"step": 1}),
-                "pivot_1": ("INT", {"default": 10, "min": 0,"max": 100000,"step": 1}),
-                "pivot_2": ("INT", {"default": 30, "min": 0,"max": 100000,"step": 1}),
-                "slope_1": ("FLOAT", {"default": 1, "min": -100000,"max": 100000,"step": 0.1}),
-                "slope_2": ("FLOAT", {"default": 1, "min": -100000,"max": 100000,"step": 0.1}),
-                "start": ("FLOAT", {"default": 1.0, "min": -100000,"max": 100000,"step": 0.1}),
-                "middle": ("FLOAT", {"default": 0.5, "min": -100000,"max": 100000,"step": 0.1}),
-                "end": ("FLOAT", {"default": 0.0, "min": -100000,"max": 100000,"step": 0.1}),
-                "pad" : ("BOOLEAN", {"default": False}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    RETURN_NAMES = ("sigmas",)
-    CATEGORY = "RES4LYF/schedulers"
-    DESCRIPTION = "Deprecated. Use Tan Scheduler with curves two, in steps."
-    DEPRECATED = True
-
-    def get_tan_sigmas(self, steps, slope, pivot, start, end):
-        smax = ((2/pi)*atan(-slope*(0-pivot))+1)/2
-        smin = ((2/pi)*atan(-slope*((steps-1)-pivot))+1)/2
-
-        srange = smax-smin
-        sscale = start - end
-
-        sigmas = [  ( (((2/pi)*atan(-slope*(x-pivot))+1)/2) - smin) * (1/srange) * sscale + end    for x in range(steps)]
-        
-        return sigmas
-
-    def main(self, steps, midpoint, start, middle, end, pivot_1, pivot_2, slope_1, slope_2, pad):
-        RESplain("Tan Scheduler 2 is deprecated. Use Tan Scheduler with curves two, in steps.", level='warning')
-        steps += 2
-        stage_2_len = steps - midpoint
-        stage_1_len = steps - stage_2_len
-
-        tan_sigmas_1 = self.get_tan_sigmas(stage_1_len, slope_1, pivot_1, start, middle)
-        tan_sigmas_2 = self.get_tan_sigmas(stage_2_len, slope_2, pivot_2 - stage_1_len, middle, end)
-        
-        tan_sigmas_1 = tan_sigmas_1[:-1]
-        if pad:
-            tan_sigmas_2 = tan_sigmas_2+[0]
-
-        tan_sigmas = torch.tensor(tan_sigmas_1 + tan_sigmas_2)
-
-        return (tan_sigmas,)
-
-class tan_scheduler_2stage_simple:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "steps": ("INT", {"default": 40, "min": 0,"max": 100000,"step": 1}),
-                "pivot_1": ("FLOAT", {"default": 1, "min": -100000,"max": 100000,"step": 0.01}),
-                "pivot_2": ("FLOAT", {"default": 1, "min": -100000,"max": 100000,"step": 0.01}),
-                "slope_1": ("FLOAT", {"default": 1, "min": -100000,"max": 100000,"step": 0.01}),
-                "slope_2": ("FLOAT", {"default": 1, "min": -100000,"max": 100000,"step": 0.01}),
-                "start": ("FLOAT", {"default": 1.0, "min": -100000,"max": 100000,"step": 0.01}),
-                "middle": ("FLOAT", {"default": 0.5, "min": -100000,"max": 100000,"step": 0.01}),
-                "end": ("FLOAT", {"default": 0.0, "min": -100000,"max": 100000,"step": 0.01}),
-                "pad" : ("BOOLEAN", {"default": False}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    RETURN_NAMES = ("sigmas",)
-    CATEGORY = "RES4LYF/schedulers"
-    DESCRIPTION = "Deprecated. Use Tan Scheduler with curves two."
-    DEPRECATED = True
-
-    def get_tan_sigmas(self, steps, slope, pivot, start, end):
-        smax = ((2/pi)*atan(-slope*(0-pivot))+1)/2
-        smin = ((2/pi)*atan(-slope*((steps-1)-pivot))+1)/2
-
-        srange = smax-smin
-        sscale = start - end
-
-        sigmas = [  ( (((2/pi)*atan(-slope*(x-pivot))+1)/2) - smin) * (1/srange) * sscale + end    for x in range(steps)]
-        
-        return sigmas
-
-    def main(self, steps, start=1.0, middle=0.5, end=0.0, pivot_1=0.6, pivot_2=0.6, slope_1=0.2, slope_2=0.2, pad=False, model_sampling=None):
-        RESplain("Tan Scheduler 2 Simple is deprecated. Use Tan Scheduler with curves two.", level='warning')
-        steps += 2
-
-        midpoint = int( (steps*pivot_1 + steps*pivot_2) / 2 )
-        pivot_1 = int(steps * pivot_1)
-        pivot_2 = int(steps * pivot_2)
-
-        slope_1 = slope_1 / (steps/40)
-        slope_2 = slope_2 / (steps/40)
-
-        stage_2_len = steps - midpoint
-        stage_1_len = steps - stage_2_len
-
-        tan_sigmas_1 = self.get_tan_sigmas(stage_1_len, slope_1, pivot_1, start, middle)
-        tan_sigmas_2 = self.get_tan_sigmas(stage_2_len, slope_2, pivot_2 - stage_1_len, middle, end)
-        
-        tan_sigmas_1 = tan_sigmas_1[:-1]
-        if pad:
-            tan_sigmas_2 = tan_sigmas_2+[0]
-
-        tan_sigmas = torch.tensor(tan_sigmas_1 + tan_sigmas_2)
-
-        return (tan_sigmas,)
-    
 class linear_quadratic_advanced:
     def __init__(self):
         pass
@@ -845,129 +773,6 @@ def get_sigmas(model, scheduler, steps, denoise, shift=0.0, lq_inflection_percen
 # ----- Kernel Smooth Function -----
 # ----- Quantile Normalization -----
 # ----- Adaptive Step Function -----
-class sigmas_adaptive_step:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "adaptation_type": (["gradient", "curvature", "importance", "density"], {"default": "gradient"}),
-                "sensitivity": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 10.0, "step": 0.1}),
-                "min_step": ("FLOAT", {"default": 0.01, "min": 0.0001, "max": 1.0, "step": 0.01}),
-                "max_step": ("FLOAT", {"default": 1.0, "min": 0.01, "max": 10.0, "step": 0.01}),
-                "target_steps": ("INT", {"default": 0, "min": 0, "max": 1000, "step": 1}),
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use KormendiSigmas with method adaptive step."
-    DEPRECATED = True
-    
-    def main(self, sigmas, adaptation_type, sensitivity, min_step, max_step, target_steps):
-        RESplain("Sigmas AdaptiveStep is deprecated. Use KormendiSigmas with method adaptive step.", level='warning')
-        if len(sigmas) <= 1:
-            return (sigmas,)
-            
-        # Compute step sizes based on chosen adaptation type
-        if adaptation_type == "gradient":
-            # Compute gradient (first difference)
-            grads = torch.abs(sigmas[1:] - sigmas[:-1])
-            # Normalize gradients
-            if grads.max() > grads.min():
-                norm_grads = (grads - grads.min()) / (grads.max() - grads.min())
-            else:
-                norm_grads = torch.ones_like(grads)
-            
-            # Convert to step sizes: smaller steps where gradient is large
-            step_sizes = 1.0 / (1.0 + norm_grads * sensitivity)
-            
-        elif adaptation_type == "curvature":
-            # Compute second derivative approximation
-            if len(sigmas) >= 3:
-                # Second difference
-                second_diff = sigmas[2:] - 2*sigmas[1:-1] + sigmas[:-2]
-                # Pad to match length
-                second_diff = F.pad(second_diff, (0, 1), mode='replicate')
-            else:
-                second_diff = torch.zeros_like(sigmas[:-1])
-                
-            # Normalize curvature
-            abs_curve = torch.abs(second_diff)
-            if abs_curve.max() > abs_curve.min():
-                norm_curve = (abs_curve - abs_curve.min()) / (abs_curve.max() - abs_curve.min())
-            else:
-                norm_curve = torch.ones_like(abs_curve)
-                
-            # Convert to step sizes: smaller steps where curvature is high
-            step_sizes = 1.0 / (1.0 + norm_curve * sensitivity)
-            
-        elif adaptation_type == "importance":
-            # Importance based on values: focus more on extremes
-            centered = torch.abs(sigmas - sigmas.mean())
-            if centered.max() > centered.min():
-                importance = (centered - centered.min()) / (centered.max() - centered.min())
-            else:
-                importance = torch.ones_like(centered)
-                
-            # Steps are smaller for important regions
-            step_sizes = 1.0 / (1.0 + importance[:-1] * sensitivity)
-            
-        elif adaptation_type == "density":
-            # Density-based adaptation using kernel density estimation
-            # Use a simple histogram approximation
-            sigma_min, sigma_max = sigmas.min(), sigmas.max()
-            bins = 20
-            hist = torch.histc(sigmas, bins=bins, min=sigma_min, max=sigma_max)
-            hist = hist / hist.sum()  # Normalize
-            
-            # Map each sigma to its bin density
-            bin_indices = torch.floor((sigmas - sigma_min) / (sigma_max - sigma_min) * (bins-1)).long()
-            bin_indices = torch.clamp(bin_indices, 0, bins-1)
-            densities = hist[bin_indices]
-            
-            # Compute step sizes: smaller steps in high density regions
-            step_sizes = 1.0 / (1.0 + densities[:-1] * sensitivity)
-        
-        # Scale step sizes to [min_step, max_step]
-        if step_sizes.max() > step_sizes.min():
-            step_sizes = (step_sizes - step_sizes.min()) / (step_sizes.max() - step_sizes.min())
-            step_sizes = step_sizes * (max_step - min_step) + min_step
-        else:
-            step_sizes = torch.ones_like(step_sizes) * min_step
-            
-        # Cumulative sum to get positions
-        positions = torch.cat([torch.tensor([0.0], device=step_sizes.device), torch.cumsum(step_sizes, dim=0)])
-        
-        # Normalize positions to match original range
-        positions = positions / positions[-1] * (sigmas[-1] - sigmas[0]) + sigmas[0]
-        
-        # Resample if target_steps is specified
-        if target_steps > 0:
-            new_positions = torch.linspace(sigmas[0], sigmas[-1], target_steps, device=sigmas.device)
-            # Interpolate to get new sigma values
-            new_sigmas = torch.zeros_like(new_positions)
-            
-            # Simple linear interpolation
-            for i, pos in enumerate(new_positions):
-                # Find enclosing original positions
-                idx = torch.searchsorted(positions, pos)
-                idx = torch.clamp(idx, 1, len(positions)-1)
-                
-                # Linear interpolation
-                t = (pos - positions[idx-1]) / (positions[idx] - positions[idx-1])
-                new_sigmas[i] = sigmas[idx-1] * (1-t) + sigmas[idx-1] * t
-                
-            result = new_sigmas
-        else:
-            result = positions
-            
-        return (result,)
-
 # ----- Chaos Function -----
 class sigmas_chaos:
     def __init__(self):
@@ -1036,190 +841,7 @@ class sigmas_chaos:
         return (result,)
 
 # ----- Reaction Diffusion Function -----
-class sigmas_reaction_diffusion:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "system": (["gray_scott", "fitzhugh_nagumo", "brusselator"], {"default": "gray_scott"}),
-                "iterations": ("INT", {"default": 10, "min": 1, "max": 100, "step": 1}),
-                "dt": ("FLOAT", {"default": 0.1, "min": 0.01, "max": 1.0, "step": 0.01}),
-                "param_a": ("FLOAT", {"default": 0.04, "min": 0.01, "max": 0.1, "step": 0.001}),
-                "param_b": ("FLOAT", {"default": 0.06, "min": 0.01, "max": 0.1, "step": 0.001}),
-                "diffusion_a": ("FLOAT", {"default": 0.1, "min": 0.01, "max": 1.0, "step": 0.01}),
-                "diffusion_b": ("FLOAT", {"default": 0.05, "min": 0.01, "max": 1.0, "step": 0.01}),
-                "normalize_output": ("BOOLEAN", {"default": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use KormendiSigmas with method reaction diffusion."
-    DEPRECATED = True
-    
-    def main(self, sigmas, system, iterations, dt, param_a, param_b, diffusion_a, diffusion_b, normalize_output):
-        # Initialize a and b based on sigmas
-        RESplain("Sigmas ReactionDiffusion is deprecated. Use KormendiSigmas with method reaction diffusion.", level='warning')
-        a = (sigmas - sigmas.min()) / (sigmas.max() - sigmas.min())
-        b = 1.0 - a
-        
-        # Pad for diffusion calculation (periodic boundary)
-        a_pad = F.pad(a.unsqueeze(0).unsqueeze(0), (1, 1), mode='circular').squeeze()
-        b_pad = F.pad(b.unsqueeze(0).unsqueeze(0), (1, 1), mode='circular').squeeze()
-        
-        # Simple 1D reaction-diffusion
-        for _ in range(iterations):
-            # Compute Laplacian (diffusion term) as second derivative
-            laplacian_a = a_pad[:-2] + a_pad[2:] - 2 * a
-            laplacian_b = b_pad[:-2] + b_pad[2:] - 2 * b
-            
-            if system == "gray_scott":
-                # Gray-Scott model for pattern formation
-                # a is "U" (activator), b is "V" (inhibitor)
-                feed = 0.055  # feed rate
-                kill = 0.062  # kill rate
-                
-                # Update equations
-                a_new = a + dt * (diffusion_a * laplacian_a - a * b**2 + feed * (1 - a))
-                b_new = b + dt * (diffusion_b * laplacian_b + a * b**2 - (feed + kill) * b)
-                
-            elif system == "fitzhugh_nagumo":
-                # FitzHugh-Nagumo model (simplified)
-                # a is the membrane potential, b is the recovery variable
-                
-                # Update equations
-                a_new = a + dt * (diffusion_a * laplacian_a + a - a**3 - b + param_a)
-                b_new = b + dt * (diffusion_b * laplacian_b + param_b * (a - b))
-                
-            elif system == "brusselator":
-                # Brusselator model
-                # a is U, b is V
-                
-                # Update equations
-                a_new = a + dt * (diffusion_a * laplacian_a + 1 - (param_b + 1) * a + param_a * a**2 * b)
-                b_new = b + dt * (diffusion_b * laplacian_b + param_b * a - param_a * a**2 * b)
-            
-            # Update and repad
-            a, b = a_new, b_new
-            a_pad = F.pad(a.unsqueeze(0).unsqueeze(0), (1, 1), mode='circular').squeeze()
-            b_pad = F.pad(b.unsqueeze(0).unsqueeze(0), (1, 1), mode='circular').squeeze()
-            
-        # Use the activator component as the result
-        result = a
-        
-        # Normalize output if requested
-        if normalize_output:
-            result = ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
-            
-        return (result,)
-
 # ----- Attractor Function -----
-class sigmas_attractor:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "attractor": (["lorenz", "rossler", "aizawa", "chen", "thomas"], {"default": "lorenz"}),
-                "iterations": ("INT", {"default": 5, "min": 1, "max": 50, "step": 1}),
-                "dt": ("FLOAT", {"default": 0.01, "min": 0.001, "max": 0.1, "step": 0.001}),
-                "component": (["x", "y", "z", "magnitude"], {"default": "x"}),
-                "normalize_output": ("BOOLEAN", {"default": True})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use KormendiSigmas with method attractor."
-    DEPRECATED = True
-    
-    def main(self, sigmas, attractor, iterations, dt, component, normalize_output):
-        # Initialize 3D state from sigmas
-        RESplain("Sigmas Attractor is deprecated. Use KormendiSigmas with method attractor.", level='warning')
-        n = len(sigmas)
-        
-        # Normalize sigmas to a reasonable range for the attractor
-        norm_sigmas = (sigmas - sigmas.min()) / (sigmas.max() - sigmas.min()) * 2.0 - 1.0
-        
-        # Create initial state
-        x = norm_sigmas
-        y = torch.roll(norm_sigmas, 1)  # Shifted version for variety
-        z = torch.roll(norm_sigmas, 2)  # Another shifted version
-        
-        # Parameters for the attractors
-        if attractor == "lorenz":
-            sigma, rho, beta = 10.0, 28.0, 8.0/3.0
-        elif attractor == "rossler":
-            a, b, c = 0.2, 0.2, 5.7
-        elif attractor == "aizawa":
-            a, b, c, d, e, f = 0.95, 0.7, 0.6, 3.5, 0.25, 0.1
-        elif attractor == "chen":
-            a, b, c = 5.0, -10.0, -0.38
-        elif attractor == "thomas":
-            b = 0.208186
-            
-        # Run the attractor dynamics
-        for _ in range(iterations):
-            if attractor == "lorenz":
-                # Lorenz attractor
-                dx = sigma * (y - x)
-                dy = x * (rho - z) - y
-                dz = x * y - beta * z
-                
-            elif attractor == "rossler":
-                # Rössler attractor
-                dx = -y - z
-                dy = x + a * y
-                dz = b + z * (x - c)
-                
-            elif attractor == "aizawa":
-                # Aizawa attractor
-                dx = (z - b) * x - d * y
-                dy = d * x + (z - b) * y
-                dz = c + a * z - z**3/3 - (x**2 + y**2) * (1 + e * z) + f * z * x**3
-                
-            elif attractor == "chen":
-                # Chen attractor
-                dx = a * (y - x)
-                dy = (c - a) * x - x * z + c * y
-                dz = x * y - b * z
-                
-            elif attractor == "thomas":
-                # Thomas attractor
-                dx = -b * x + torch.sin(y)
-                dy = -b * y + torch.sin(z)
-                dz = -b * z + torch.sin(x)
-                
-            # Update state
-            x = x + dt * dx
-            y = y + dt * dy
-            z = z + dt * dz
-            
-        # Select component
-        if component == "x":
-            result = x
-        elif component == "y":
-            result = y
-        elif component == "z":
-            result = z
-        elif component == "magnitude":
-            result = torch.sqrt(x**2 + y**2 + z**2)
-            
-        # Normalize output if requested
-        if normalize_output:
-            result = ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
-            
-        return (result,)
-
 # ----- Catmull-Rom Spline -----
 class sigmas_catmull_rom:
     def __init__(self):
@@ -1311,198 +933,9 @@ class sigmas_catmull_rom:
         return (result,)
 
 # ----- Lambert W-Function -----
-class sigmas_lambert_w:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "branch": (["principal", "secondary"], {"default": "principal"}),
-                "scale": ("FLOAT", {"default": 1.0, "min": 0.01, "max": 10.0, "step": 0.01}),
-                "normalize_output": ("BOOLEAN", {"default": True}),
-                "max_iterations": ("INT", {"default": 20, "min": 5, "max": 100, "step": 1})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use KormendiSigmas with method lambert w."
-    DEPRECATED = True
-    
-    def main(self, sigmas, branch, scale, normalize_output, max_iterations):
-        # Apply scaling
-        RESplain("Sigmas LambertW is deprecated. Use KormendiSigmas with method lambert w.", level='warning')
-        x = sigmas * scale
-        
-        # Lambert W function (numerically approximated)
-        result = torch.zeros_like(x)
-        
-        # Process each value separately (since Lambert W is non-vectorized)
-        for i in range(len(x)):
-            xi = x[i].item()
-            
-            # Initial guess varies by branch
-            if branch == "principal":
-                # Valid for x >= -1/e
-                if xi < -1/math.e:
-                    xi = -1/math.e  # Clamp to domain
-                
-                # Initial guess for W₀(x)
-                if xi < 0:
-                    w = 0.0
-                elif xi < 1:
-                    w = xi * (1 - xi * (1 - 0.5 * xi))
-                else:
-                    w = math.log(xi)
-                    
-            else:  # secondary branch
-                # Valid for -1/e <= x < 0
-                if xi < -1/math.e:
-                    xi = -1/math.e  # Clamp to lower bound
-                elif xi >= 0:
-                    xi = -0.01  # Clamp to upper bound
-                
-                # Initial guess for W₋₁(x)
-                w = math.log(-xi)
-                
-            # Halley's method for numerical approximation
-            for _ in range(max_iterations):
-                ew = math.exp(w)
-                wew = w * ew
-                
-                # If we've converged, break
-                if abs(wew - xi) < 1e-10:
-                    break
-                
-                # Halley's update
-                wpe = w + 1  # w plus 1
-                div = ew * wpe - (ew * w - xi) * wpe / (2 * wpe * ew)
-                w_next = w - (wew - xi) / div
-                
-                # Check for convergence
-                if abs(w_next - w) < 1e-10:
-                    w = w_next
-                    break
-                    
-                w = w_next
-                
-            result[i] = w
-            
-        # Normalize output if requested
-        if normalize_output:
-            result = ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
-            
-        return (result,)
-
 # ----- Zeta & Eta Functions -----
-class sigmas_zeta_eta:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "sigmas": ("SIGMAS", {"forceInput": True}),
-                "function": (["riemann_zeta", "dirichlet_eta", "lerch_phi"], {"default": "riemann_zeta"}),
-                "offset": ("FLOAT", {"default": 0.0, "min": -10.0, "max": 10.0, "step": 0.1}),
-                "scale": ("FLOAT", {"default": 1.0, "min": 0.01, "max": 10.0, "step": 0.01}),
-                "normalize_output": ("BOOLEAN", {"default": True}),
-                "approx_terms": ("INT", {"default": 100, "min": 10, "max": 1000, "step": 10})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use KormendiSigmas with method zeta eta."
-    DEPRECATED = True
-    
-    def main(self, sigmas, function, offset, scale, normalize_output, approx_terms):
-        # Apply offset and scaling
-        RESplain("Sigmas ZetaEta is deprecated. Use KormendiSigmas with method zeta eta.", level='warning')
-        s = sigmas * scale + offset
-        
-        # Process based on function type
-        if function == "riemann_zeta":
-            # Riemann zeta function
-            # For Re(s) > 1, ζ(s) = sum(1/n^s, n=1 to infinity)
-            # For performance reasons, we'll use scipy's implementation for CPU
-            # and a truncated series approximation for GPU
-            
-            # Move to CPU for scipy
-            s_cpu = s.cpu().numpy()
-            
-            # Apply zeta function
-            result_np = np.zeros_like(s_cpu)
-            
-            for i, si in enumerate(s_cpu):
-                # Handle special values
-                if si == 1.0:
-                    # ζ(1) is the harmonic series, which diverges to infinity
-                    result_np[i] = float('inf')
-                elif si < 0 and si == int(si) and int(si) % 2 == 0:
-                    # ζ(-2n) = 0 for n > 0
-                    result_np[i] = 0.0
-                else:
-                    try:
-                        # Use scipy for computation
-                        result_np[i] = float(special.zeta(si))
-                    except (ValueError, OverflowError):
-                        # Fall back to approximation for problematic values
-                        if si > 1:
-                            # Truncated series for Re(s) > 1
-                            result_np[i] = sum(1.0 / np.power(n, si) for n in range(1, approx_terms))
-                        else:
-                            # Use functional equation for Re(s) < 0
-                            if si < 0:
-                                # ζ(s) = 2^s π^(s-1) sin(πs/2) Γ(1-s) ζ(1-s)
-                                # Gamma function blows up at negative integers, so use the fact that
-                                # ζ(-n) = -B_{n+1}/(n+1) for n > 0, where B is a Bernoulli number
-                                # However, as this gets complex, we'll use a simpler approximation
-                                result_np[i] = 0.0  # Default for problematic values
-            
-            # Convert back to tensor
-            result = torch.tensor(result_np, device=sigmas.device, dtype=sigmas.dtype)
-            
-        elif function == "dirichlet_eta":
-            # Dirichlet eta function (alternating zeta function)
-            # η(s) = sum((-1)^(n+1)/n^s, n=1 to infinity)
-            
-            # For GPU efficiency, compute directly using alternating series
-            result = torch.zeros_like(s)
-            
-            # Use a fixed number of terms for approximation
-            for i in range(1, approx_terms + 1):
-                term = torch.pow(i, -s) * (1 if i % 2 == 1 else -1)
-                result += term
-                
-        elif function == "lerch_phi":
-            # Lerch transcendent with fixed parameters
-            # Φ(z, s, a) = sum(z^n / (n+a)^s, n=0 to infinity)
-            # We'll use z=0.5, a=1 for simplicity
-            z, a = 0.5, 1.0
-            
-            result = torch.zeros_like(s)
-            for i in range(approx_terms):
-                term = torch.pow(z, i) / torch.pow(i + a, s)
-                result += term
-            
-        # Replace infinities and NaNs with large or small values
-        result = torch.where(torch.isfinite(result), result, torch.sign(result) * 1e10)
-        
-        # Normalize output if requested
-        if normalize_output:
-            result = ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
-            
-        return (result,)
-
 # ----- Gamma & Beta Functions -----
-class sigmas_gamma_beta:
+class sigmas_squareroot:
     def __init__(self):
         pass
     
@@ -1511,122 +944,35 @@ class sigmas_gamma_beta:
         return {
             "required": {
                 "sigmas": ("SIGMAS", {"forceInput": True}),
-                "function": (["gamma", "beta", "incomplete_gamma", "incomplete_beta", "log_gamma"], {"default": "gamma"}),
-                "offset": ("FLOAT", {"default": 0.0, "min": -10.0, "max": 10.0, "step": 0.1}),
-                "scale": ("FLOAT", {"default": 0.1, "min": 0.01, "max": 10.0, "step": 0.01}),
-                "parameter_a": ("FLOAT", {"default": 0.5, "min": 0.1, "max": 10.0, "step": 0.1}),
-                "parameter_b": ("FLOAT", {"default": 0.5, "min": 0.1, "max": 10.0, "step": 0.1}),
-                "normalize_output": ("BOOLEAN", {"default": True})
+                "handle_negative": ("BOOLEAN", {"default": False})
             }
         }
 
     FUNCTION = "main"
     RETURN_TYPES = ("SIGMAS",)
     CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use KormendiSigmas with method gamma beta."
+    DESCRIPTION = "Deprecated. Use Sigmas Math with operation power and power 0.5."
     DEPRECATED = True
     
-    def main(self, sigmas, function, offset, scale, parameter_a, parameter_b, normalize_output):
-        # Apply offset and scaling
-        RESplain("Sigmas GammaBeta is deprecated. Use KormendiSigmas with method gamma beta.", level='warning')
-        x = sigmas * scale + offset
-        
-        # Convert to numpy for special functions
-        x_np = x.cpu().numpy()
-        
-        # Apply function
-        if function == "gamma":
-            # Gamma function Γ(x)
-            # For performance and stability, use scipy
-            result_np = np.zeros_like(x_np)
+    def main(self, sigmas, handle_negative):
+        RESplain("Sigmas SquareRoot is deprecated. Use Sigmas Math with operation power and power 0.5.", level='warning')
+        if handle_negative:
+            # For negative values, compute sqrt(-x) and negate the result
+            mask_negative = sigmas < 0
+            mask_positive = ~mask_negative
             
-            for i, xi in enumerate(x_np):
-                # Handle special cases
-                if xi <= 0 and xi == int(xi):
-                    # Gamma has poles at non-positive integers
-                    result_np[i] = float('inf')
-                else:
-                    try:
-                        result_np[i] = float(special.gamma(xi))
-                    except (ValueError, OverflowError):
-                        # Use approximation for large values
-                        result_np[i] = float('inf')
-                        
-        elif function == "log_gamma":
-            # Log Gamma function log(Γ(x))
-            # More numerically stable for large values
-            result_np = np.zeros_like(x_np)
+            # Prepare positive and negative parts
+            pos_part = torch.sqrt(sigmas[mask_positive])
+            neg_part = -torch.sqrt(-sigmas[mask_negative])
             
-            for i, xi in enumerate(x_np):
-                # Handle special cases
-                if xi <= 0 and xi == int(xi):
-                    # log(Γ(x)) is undefined for non-positive integers
-                    result_np[i] = float('inf')
-                else:
-                    try:
-                        result_np[i] = float(special.gammaln(xi))
-                    except (ValueError, OverflowError):
-                        # Use approximation for large values
-                        result_np[i] = float('inf')
-                    
-        elif function == "beta":
-            # Beta function B(a, x)
-            result_np = np.zeros_like(x_np)
-            
-            for i, xi in enumerate(x_np):
-                try:
-                    result_np[i] = float(special.beta(parameter_a, xi))
-                except (ValueError, OverflowError):
-                    # Handle cases where beta is undefined
-                    result_np[i] = float('inf')
-                    
-        elif function == "incomplete_gamma":
-            # Regularized incomplete gamma function P(a, x)
-            result_np = np.zeros_like(x_np)
-            
-            for i, xi in enumerate(x_np):
-                if xi < 0:
-                    # Undefined for negative x
-                    result_np[i] = 0.0
-                else:
-                    try:
-                        result_np[i] = float(special.gammainc(parameter_a, xi))
-                    except (ValueError, OverflowError):
-                        result_np[i] = 1.0  # Approach 1 for large x
-                    
-        elif function == "incomplete_beta":
-            # Regularized incomplete beta function I(x; a, b)
-            result_np = np.zeros_like(x_np)
-            
-            for i, xi in enumerate(x_np):
-                # Clamp to [0,1] for domain of incomplete beta
-                xi_clamped = min(max(xi, 0), 1)
-                
-                try:
-                    result_np[i] = float(special.betainc(parameter_a, parameter_b, xi_clamped))
-                except (ValueError, OverflowError):
-                    result_np[i] = 0.5  # Default for errors
-                    
-        # Convert back to tensor
-        result = torch.tensor(result_np, device=sigmas.device, dtype=sigmas.dtype)
-        
-        # Replace infinities and NaNs
-        result = torch.where(torch.isfinite(result), result, torch.sign(result) * 1e10)
-        
-        # Normalize output if requested
-        if normalize_output:
-            # Handle cases where result has infinities
-            if torch.isinf(result).any() or torch.isnan(result).any():
-                # Replace inf/nan with max/min finite values
-                max_val = torch.max(result[torch.isfinite(result)]) if torch.any(torch.isfinite(result)) else 1e10
-                min_val = torch.min(result[torch.isfinite(result)]) if torch.any(torch.isfinite(result)) else -1e10
-                
-                result = torch.where(torch.isinf(result) & (result > 0), max_val, result)
-                result = torch.where(torch.isinf(result) & (result < 0), min_val, result)
-                result = torch.where(torch.isnan(result), (max_val + min_val) / 2, result)
-            
-            # Now normalize
-            result = ((result - result.min()) / (result.max() - result.min())) * (sigmas.max() - sigmas.min()) + sigmas.min()
+            # Create result tensor
+            result = torch.zeros_like(sigmas)
+            result[mask_positive] = pos_part
+            result[mask_negative] = neg_part
+        else:
+            # Only compute square root for non-negative values
+            # Negative values will be set to 0
+            result = torch.sqrt(torch.clamp(sigmas, min=0))
             
         return (result,)
 
@@ -1775,72 +1121,6 @@ class sigmas_conway_sequence:
         
         return (result,)
 
-class sigmas_gilbreath_sequence:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "steps": ("INT", {"default": 30, "min": 10, "max": 100, "step": 1}),
-                "levels": ("INT", {"default": 3, "min": 1, "max": 10, "step": 1}),
-                "normalize_range": ("BOOLEAN", {"default": True}),
-                "min_value": ("FLOAT", {"default": 0.01, "min": 0.0, "max": 10.0, "step": 0.01}),
-                "max_value": ("FLOAT", {"default": 10.0, "min": 0.0, "max": 50.0, "step": 0.1})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use KormendiSigmas with method gilbreath sequence."
-    DEPRECATED = True
-    
-    def main(self, steps, levels, normalize_range, min_value, max_value):
-        # Generate first few prime numbers
-        RESplain("Sigmas GilbreathSequence is deprecated. Use KormendiSigmas with method gilbreath sequence.", level='warning')
-        def sieve_of_eratosthenes(limit):
-            sieve = [True] * (limit + 1)
-            sieve[0] = sieve[1] = False
-            for i in range(2, int(limit**0.5) + 1):
-                if sieve[i]:
-                    for j in range(i*i, limit + 1, i):
-                        sieve[j] = False
-            return [i for i in range(limit + 1) if sieve[i]]
-        
-        # Get primes
-        primes = sieve_of_eratosthenes(steps * 6)  # Get enough primes
-        primes = primes[:steps]
-        
-        # Generate Gilbreath sequence levels
-        sequences = [primes]
-        for level in range(1, levels):
-            prev_seq = sequences[level-1]
-            new_seq = [abs(prev_seq[i] - prev_seq[i+1]) for i in range(len(prev_seq)-1)]
-            sequences.append(new_seq)
-        
-        # Select the requested level
-        selected_level = min(levels-1, len(sequences)-1)
-        result_list = sequences[selected_level]
-        
-        # Ensure we have enough values
-        while len(result_list) < steps:
-            result_list.append(1)  # Gilbreath conjecture: eventually all 1s
-        
-        # Convert to tensor
-        result = torch.tensor(result_list[:steps], dtype=torch.float32)
-        
-        # Normalize to desired range
-        if normalize_range:
-            if result.max() > result.min():
-                result = (result - result.min()) / (result.max() - result.min())
-                result = result * (max_value - min_value) + min_value
-            else:
-                result = torch.ones_like(result) * min_value
-        
-        return (result,)
-
 class sigmas_cnf_inverse:
     def __init__(self):
         pass
@@ -1901,79 +1181,6 @@ class sigmas_cnf_inverse:
         # Scale back to original sigma range
         result = result * (sigmas.max() - sigmas.min()) + sigmas.min()
         
-        return (result,)
-
-class sigmas_riemannian_flow:
-    def __init__(self):
-        pass
-    
-    @classmethod
-    def INPUT_TYPES(s):
-        return {
-            "required": {
-                "steps": ("INT", {"default": 30, "min": 5, "max": 100, "step": 1}),
-                "metric_type": (["euclidean", "hyperbolic", "spherical", "lorentzian"], {"default": "hyperbolic"}),
-                "curvature": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 10.0, "step": 0.1}),
-                "start_value": ("FLOAT", {"default": 10.0, "min": 0.1, "max": 50.0, "step": 0.1}),
-                "end_value": ("FLOAT", {"default": 0.01, "min": 0.0, "max": 10.0, "step": 0.01})
-            }
-        }
-
-    FUNCTION = "main"
-    RETURN_TYPES = ("SIGMAS",)
-    CATEGORY = "RES4LYF/sigmas"
-    DESCRIPTION = "Deprecated. Use KormendiSigmas with method riemannian flow."
-    DEPRECATED = True
-    
-    def main(self, steps, metric_type, curvature, start_value, end_value):
-        # Create parameter t in [0, 1]
-        RESplain("Sigmas RiemannianFlow is deprecated. Use KormendiSigmas with method riemannian flow.", level='warning')
-        t = torch.linspace(0, 1, steps)
-        
-        # Apply different Riemannian metrics
-        if metric_type == "euclidean":
-            # Simple linear interpolation in Euclidean space
-            result = start_value * (1 - t) + end_value * t
-            
-        elif metric_type == "hyperbolic":
-            # Hyperbolic space geodesic
-            K = -curvature  # Negative curvature for hyperbolic space
-            
-            # Convert to hyperbolic coordinates (using Poincaré disk model)
-            x_start = torch.tanh(start_value / 2)
-            x_end = torch.tanh(end_value / 2)
-            
-            # Distance in hyperbolic space
-            d = torch.acosh(1 + 2 * ((x_start - x_end)**2) / ((1 - x_start**2) * (1 - x_end**2)))
-            
-            # Geodesic interpolation
-            lambda_t = torch.sinh(t * d) / torch.sinh(d)
-            result = 2 * torch.atanh((1 - lambda_t) * x_start + lambda_t * x_end)
-            
-        elif metric_type == "spherical":
-            # Spherical space geodesic (great circle)
-            K = curvature  # Positive curvature for spherical space
-            
-            # Convert to angular coordinates
-            theta_start = start_value * torch.sqrt(K)
-            theta_end = end_value * torch.sqrt(K)
-            
-            # Geodesic interpolation along great circle
-            result = torch.sin((1 - t) * theta_start + t * theta_end) / torch.sqrt(K)
-            
-        elif metric_type == "lorentzian":
-            # Lorentzian spacetime-inspired metric (time dilation effect)
-            gamma = 1 / torch.sqrt(1 - curvature * t**2)  # Lorentz factor
-            result = start_value * (1 - t) + end_value * t
-            result = result * gamma  # Apply time dilation
-        
-        # Ensure the values are in the desired range
-        result = torch.clamp(result, min=min(start_value, end_value), max=max(start_value, end_value))
-        
-        # Ensure result is decreasing if start_value > end_value
-        if start_value > end_value and result[0] < result[-1]:
-            result = torch.flip(result, [0])
-            
         return (result,)
 
 class sigmas_persistent_homology:

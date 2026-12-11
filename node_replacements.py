@@ -27,6 +27,24 @@ def to_option(old_node_id, new_node_id, selector, option, widgets=(), old_sigmas
     )
 
 
+def to_tan_curves(old_node_id, curves, widgets):
+    """An old two-curve Tan Scheduler. Steps, start, end and pad keep their place, the other widgets move under the curves option."""
+    input_mapping = [{"new_id": "curves", "set_value": curves}]
+    for name in widgets:
+        if name in ("steps", "start", "end", "pad"):
+            input_mapping.append({"new_id": name, "old_id": name})
+        else:
+            input_mapping.append({"new_id": f"curves.{name}", "old_id": name})
+
+    return io.NodeReplace(
+        new_node_id="TanSchedulerV2",
+        old_node_id=old_node_id,
+        old_widget_ids=list(widgets),
+        input_mapping=input_mapping,
+        output_mapping=[{"new_idx": 0, "old_idx": 0}],
+    )
+
+
 REPLACEMENTS = [
     io.NodeReplace(
         new_node_id="ManualSigmas",
@@ -75,6 +93,16 @@ REPLACEMENTS = [
     to_option("Sigmas Percentile",       "SigmasCurve", "curve", "range", widgets=["percentile_min", "percentile_max", "target_min", "target_max", "clip_outliers"],
               renamed={"percentile_min": "in_min", "percentile_max": "in_max", "target_min": "out_min", "target_max": "out_max", "clip_outliers": "clip"}, constants={"input_range": "percentiles"}),
     to_option("Sigmas QuantileNorm",     "SigmasMath", "operation", "match values", widgets=["target_distribution", "num_quantiles"], more_lists=["reference_sigmas"], dropped=["target_distribution"]),
+    to_option("Sigmas ReactionDiffusion", "KormendiSigmas", "method", "reaction diffusion", widgets=["system", "iterations", "dt", "param_a", "param_b", "diffusion_a", "diffusion_b", "normalize_output"]),
+    to_option("Sigmas Attractor",        "KormendiSigmas", "method", "attractor", widgets=["attractor", "iterations", "dt", "component", "normalize_output"]),
+    to_option("Sigmas GammaBeta",        "KormendiSigmas", "method", "gamma beta", widgets=["function", "offset", "scale", "parameter_a", "parameter_b", "normalize_output"]),
+    to_option("Sigmas GilbreathSequence", "KormendiSigmas", "method", "gilbreath sequence", widgets=["steps", "levels", "normalize_range", "min_value", "max_value"], renamed={"steps": "length"}),
+    to_option("Sigmas ZetaEta",          "KormendiSigmas", "method", "zeta eta", widgets=["function", "offset", "scale", "normalize_output", "approx_terms"]),
+    to_option("Sigmas LambertW",         "KormendiSigmas", "method", "lambert w", widgets=["branch", "scale", "normalize_output", "max_iterations"], dropped=["branch", "max_iterations"]),
+    to_option("Sigmas AdaptiveStep",     "KormendiSigmas", "method", "adaptive step", widgets=["adaptation_type", "sensitivity", "min_step", "max_step", "target_steps"], renamed={"target_steps": "length"}),
+    to_option("Sigmas RiemannianFlow",   "KormendiSigmas", "method", "riemannian flow", widgets=["steps", "metric_type", "curvature", "start_value", "end_value"], renamed={"steps": "length"}),
+    to_tan_curves("Tan Scheduler 2",        "two, in steps", ["steps", "midpoint", "pivot_1", "pivot_2", "slope_1", "slope_2", "start", "middle", "end", "pad"]),
+    to_tan_curves("Tan Scheduler 2 Simple", "two",           ["steps", "pivot_1", "pivot_2", "slope_1", "slope_2", "start", "middle", "end", "pad"]),
 ]
 
 for replacement in REPLACEMENTS:
