@@ -486,16 +486,18 @@ def curve_add_a_wave(sigmas, amplitude, frequency, phase, linear_weight):
 def smoothing_kernel(kernel, kernel_size, sigma, like):
     half = kernel_size // 2
     x = torch.linspace(-half, half, kernel_size, device=like.device, dtype=like.dtype)
+    # triangle, epanechnikov and cosine fall to zero one position past the outermost neighbour
+    edge = half + 1
     if kernel == "gaussian":
         weights = torch.exp(-x ** 2 / (2 * sigma ** 2))
     elif kernel == "box":
         weights = torch.ones_like(x)
     elif kernel == "triangle":
-        weights = 1.0 - torch.abs(x) / half
+        weights = 1.0 - torch.abs(x) / edge
     elif kernel == "epanechnikov":
-        weights = 0.75 * (1 - (x / half) ** 2)
+        weights = 0.75 * (1 - (x / edge) ** 2)
     else:
-        weights = torch.cos(x / half * (math.pi / 2))
+        weights = torch.cos(x / edge * (math.pi / 2))
     return weights / weights.sum()
 
 
